@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Bot, Menu, Plus, Search, Settings2, Sun, Moon, Send,
+  Paperclip, Mic, MessageSquare, Trash2, X, Sparkles,
+  ChevronDown, PanelLeftClose, Languages
+} from 'lucide-react'
+import './App.css'
+
+type Message = { id: number; role: 'user' | 'assistant'; text: string }
+type Chat = { id: number; title: string; messages: Message[] }
+type Theme = 'midnight' | 'light' | 'cyber' | 'emerald' | 'sand' | 'ocean'
+
+const themes: { id: Theme; name: string }[] = [
+  { id: 'midnight', name: 'Midnight' },
+  { id: 'light', name: 'Light' },
+  { id: 'cyber', name: 'Cyber' },
+  { id: 'emerald', name: 'Emerald' },
+  { id: 'sand', name: 'Sand' },
+  { id: 'ocean', name: 'Ocean' },
+]
+
+const initialChat: Chat = { id: 1, title: 'محادثة جديدة', messages: [] }
+
+function App() {
+  const [chats, setChats] = useState<Chat[]>(() => {
+    try {
+      const saved = localStorage.getItem('ahmedai-chats')
+      return saved ? JSON.parse(saved) : [initialChat]
+    } catch { return [initialChat] }
+  })
+  const [activeId, setActiveId] = useState(() => chats[0]?.id ?? 1)
+  const [input, setInput] = useState('')
+  const [theme, setTheme] = useState<Theme>(() =>
+    (localStorage.getItem('ahmedai-theme') as Theme) || 'midnight'
+  )
+  const [language, setLanguage] = useState<'ar' | 'en'>('ar')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const activeChat = chats.find(chat => chat.id === activeId) ?? chats[0]
+  const isArabic = language === 'ar'
+
+  useEffect(() => {
+    localStorage.setItem('ahmedai-chats', JSON.stringify(chats))
+  }, [chats])
+
+  useEffect(() => {
+    localStorage.setItem('ahmedai-theme', theme)
+  }, [theme])
+
+  const filteredChats = useMemo(
+    () => chats.filter(chat => chat.title.toLowerCase().includes(search.toLowerCase())),
+    [chats, search]
+  )
+
+  function newChat() {
+    const chat: Chat = { id: Date.now(), title: isArabic ? 'محادثة جديدة' : 'New chat', messages: [] }
+    setChats(prev => [chat, ...prev])
+    setActiveId(chat.id)
+    setInput('')
+    setSidebarOpen(false)
+  }
+
+  function sendMessage() {
+    const text = input.trim()
+    if (!text || !activeChat) return
+
+    const userMessage: Message = { id: Date.now(), role: 'user', text }
+    const assistantMessage: Message = {
+      id: Date.now() + 1,
+      role: 'assistant',
+      text: isArabic
+        ? 'وصلت رسالتك! واجهة AhmedAI تعمل بنجاح، لكن نموذج الذكاء الاصطناعي لم يتم ربطه بالواجهة بعد. الخطوة القادمة هي توصيل Nile-Chat.'
+        : 'Your message arrived! The AhmedAI interface is working, but the AI model is not connected yet. The next step is connecting Nile-Chat.'
+    }
+
+    setChats(prev => prev.map(chat =>
+      chat.id === activeId
+        ? {
+            ...chat,
+            title: chat.messages.length === 0 ? text.slice(0, 30) : chat.title,
+            messages: [...chat.messages, userMessage, assistantMessage]
+          }
+        : chat
+    ))
+    setInput('')
+  }
+
+  function deleteChat(id: number) {
+    const remaining = chats.filter(chat => chat.id !== id)
+    const next = remaining.length ? remaining : [{ ...initialChat, id: Date.now() }]
+    setChats(next)
+    if (activeId === id) setActiveId(next[0].id)
+  }
+
+  return (
+    <main className={`app theme-${theme}`} dir={isArabic ? 'rtl' : 'ltr'}>
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="side-top">
+          <div className="brand">
+            <div className="brand-icon"><Bot size={23} /></div>
+            <div><strong>AhmedAI</strong><small>Personal AI Assistant</small></div>
+          </div>
+          <button className="icon-btn mobile-close" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X /></button>
+          <button className="icon-btn desktop-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar"><PanelLeftClose /></button>
+        </div>
+
+        <button className="new-chat" onClick={newChat}>
+          <Plus size={19} /> {isArabic ? 'محادثة جديدة' : 'New chat'}
+        </button>
+
+        <div className="search-box">
+          <Search size={17} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={isArabic ? 'ابحث في المحادثات' : 'Search chats'} />
+        </div>
+
+        <div className="history-label">{isArabic ? 'المحادثات' : 'Conversations'}</div>
+        <div className="chat-list">
+          {filteredChats.map(chat => (
+            <div key={chat.id} className={`chat-item ${chat.id === activeId ? 'active' : ''}`}>
+              <button className="chat-select" onClick={() => { setActiveId(chat.id); setSidebarOpen(false) }}>
+                <MessageSquare size={16} />
+                <span>{chat.title}</span>
+              </button>
+              <button className="delete-chat" onClick={() => deleteChat(chat.id)} aria-label="Delete chat"><Trash2 size={15} /></button>
+            </div>
+          ))}
+          {filteredChats.length === 0 && <p className="empty-search">{isArabic ? 'لا توجد نتائج' : 'No results'}</p>}
+        </div>
+
+        <div className="side-bottom">
+          <div className="profile">
+            <div className="avatar">A</div>
+            <div className="profile-info"><strong>{isArabic ? 'مستخدم AhmedAI' : 'AhmedAI User'}</strong><small>{isArabic ? 'الوضع المحلي' : 'Local mode'}</small></div>
+            <button className="icon-btn" onClick={() => setSettingsOpen(!settingsOpen)} aria-label="Settings"><Settings2 size={19} /></button>
+          </div>
+          {settingsOpen && (
+            <div className="settings-panel">
+              <div className="settings-title">{isArabic ? 'المظهر' : 'Appearance'}</div>
+              <div className="theme-grid">
+                {themes.map(item => (
+                  <button key={item.id} className={`theme-choice ${theme === item.id ? 'selected' : ''}`} onClick={() => setTheme(item.id)}>
+                    <span className={`theme-dot dot-${item.id}`} />{item.name}
+                  </button>
+                ))}
+              </div>
+              <button className="language-btn" onClick={() => setLanguage(isArabic ? 'en' : 'ar')}>
+                <Languages size={17} /> {isArabic ? 'English' : 'العربية'}
+              </button>
+            </div>
+          )}
+          <div className="version">AhmedAI · Preview 0.1</div>
+        </div>
+      </aside>
+
+      {sidebarOpen && <button className="backdrop" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" />}
+
+      <section className="main-area">
+        <header className="topbar">
+          <div className="topbar-start">
+            <button className="icon-btn menu-btn" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu /></button>
+            <div className="mobile-brand"><span className="brand-icon"><Bot size={20} /></span><strong>AhmedAI</strong></div>
+            <span className="model-label"><span className="status-dot" /> {isArabic ? 'مساعد محلي' : 'Local assistant'} <ChevronDown size={14} /></span>
+          </div>
+          <div className="topbar-actions">
+            <button className="icon-btn" onClick={() => setTheme(theme === 'light' ? 'midnight' : 'light')} title="Toggle theme">
+              {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
+            </button>
+            <button className="icon-btn" onClick={() => setLanguage(isArabic ? 'en' : 'ar')} title="Change language"><Languages size={19} /></button>
+          </div>
+        </header>
+
+        <div className="conversation">
+          {activeChat?.messages.length ? (
+            <div className="messages">
+              {activeChat.messages.map(message => (
+                <div key={message.id} className={`message-row ${message.role}`}>
+                  {message.role === 'assistant' && <div className="message-avatar"><Bot size={19} /></div>}
+                  <div className="message-content">
+                    {message.role === 'assistant' && <div className="message-name">AhmedAI</div>}
+                    <div className="message-text">{message.text}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="welcome">
+              <div className="welcome-logo"><Sparkles size={31} /></div>
+              <div className="eyebrow">{isArabic ? 'مساعدك الذكي الشخصي' : 'YOUR PERSONAL AI ASSISTANT'}</div>
+              <h1>{isArabic ? <>أهلاً بك في <span>AhmedAI</span></> : <>Welcome to <span>AhmedAI</span></>}</h1>
+              <p>{isArabic ? 'مساحة واحدة للتفكير والتعلّم والإبداع.' : 'One space to think, learn, and create.'}</p>
+              <div className="suggestions">
+                <button onClick={() => setInput(isArabic ? 'ساعدني أتعلم البرمجة خطوة بخطوة' : 'Help me learn programming step by step')}><span>⌘</span><strong>{isArabic ? 'تعلّم البرمجة' : 'Learn programming'}</strong><small>{isArabic ? 'ابدأ مشروعك الأول' : 'Start your first project'}</small></button>
+                <button onClick={() => setInput(isArabic ? 'اشرح لي فكرة علمية بطريقة بسيطة' : 'Explain a science concept simply')}><span>✳</span><strong>{isArabic ? 'اكتشف وتعلّم' : 'Explore and learn'}</strong><small>{isArabic ? 'افهم الأفكار المعقدة' : 'Understand complex ideas'}</small></button>
+                <button onClick={() => setInput(isArabic ? 'ساعدني في تنظيم أفكاري' : 'Help me organize my ideas')}><span>◈</span><strong>{isArabic ? 'نظّم أفكارك' : 'Organize ideas'}</strong><small>{isArabic ? 'حوّل أفكارك إلى خطة' : 'Turn ideas into a plan'}</small></button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="composer-wrap">
+          <div className="composer">
+            <textarea
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }}
+              placeholder={isArabic ? 'اكتب رسالتك إلى AhmedAI...' : 'Message AhmedAI...'}
+              rows={1}
+            />
+            <div className="composer-tools">
+              <div className="composer-left">
+                <button className="tool-btn" title={isArabic ? 'إرفاق ملف (قريباً)' : 'Attach (coming soon)'}><Paperclip size={18} /></button>
+                <button className="tool-btn" title={isArabic ? 'الإدخال الصوتي (قريباً)' : 'Voice input (coming soon)'}><Mic size={18} /></button>
+              </div>
+              <button className={`send-btn ${input.trim() ? 'ready' : ''}`} onClick={sendMessage} disabled={!input.trim()} aria-label="Send"><Send size={18} /></button>
+            </div>
+          </div>
+          <div className="disclaimer">{isArabic ? 'قد يخطئ AhmedAI. تحقّق من المعلومات المهمة.' : 'AhmedAI can make mistakes. Check important information.'}</div>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default App

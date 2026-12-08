@@ -1,0 +1,13 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;font-size:15px;line-height:1.6;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+textarea,input{font:inherit;color:inherit}
+:root,[data-theme=dark]{--bg:#0d0f14;--sf:#171a22;--tx:#e8eaf0;--mu:#8b92a3;--ac:#7c8cff;--bd:#252a36;--af:#0d0f14}
+[data-theme=light]{--bg:#fafafa;--sf:#ffffff;--tx:#15171c;--mu:#6b7280;--ac:#4f46e5;--bd:#e5e7eb;--af:#ffffff}
+[data-theme=midnight]{--bg:#070b1a;--sf:#0f1730;--tx:#e6ecff;--mu:#7f8db5;--ac:#4da3ff;--bd:#1c2850;--af:#061022}
+[data-theme=ocean]{--bg:#08171c;--sf:#0e262e;--tx:#e4f4f7;--mu:#7fa6af;--ac:#22b8cf;--bd:#173a45;--af:#05161b}
+[data-theme=emerald]{--bg:#07140f;--sf:#0e231a;--tx:#e5f5ec;--mu:#7fae98;--ac:#34d399;--bd:#17382a;--af:#05140d}
+[data-theme=gray]{--bg:#18181b;--sf:#232326;--tx:#ececec;--mu:#9a9aa0;--ac:#d4d4d8;--bd:#323236;--af:#18181b}
+body{background:var(--bg);color:var(--tx)}

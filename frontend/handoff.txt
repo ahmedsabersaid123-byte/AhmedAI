@@ -1,0 +1,2061 @@
+### تعليمات لـ Claude (اقرأ الملف كله ثم ابدأ مباشرة) ###
+أنت تكمل مشروعًا بدأ في محادثة أخرى. المستخدم مصري، ردودك قصيرة وبأقل استهلاك tokens، وهو يشتغل على Termux/Android. لا تسأله أسئلة كثيرة ولا تطلب منه ملفات إضافية: كل ملفات المشروع في نهاية هذا الملف.
+أول مهمة: أصلح Tailwind (التفاصيل تحت)، سلّم سكربت Bash واحد بـ cat/EOF، ثم اطلب منه يشغّل npx tsc -b و npm run build.
+قواعد: لا تحذف وظائف، لا تكتب فوق ملف قبل قراءته هنا، قسّم السكربتات لأجزاء، الكود مكتمل بدون "أكمل الباقي". الملفات أدناه هي المرجع الحالي (Gemini عدّل الكود سابقًا، ولا تعتمد على أي كود قديم).
+
+المشروع: ~/AhmedAI/frontend (React, TypeScript, Vite, Tailwind 4, Lucide). التشغيل: npm run dev -- --host ثم localhost:5173. مساعد ذكاء اصطناعي اسمه AhmedAI (التهجئة ثابتة).
+
+اختيارات التصميم النهائية:
+- الشعار: صورة الروبوت public/robot.jpg (موجودة فعلًا على جهازه، 96px) بجانب الاسم في الشريط العلوي وشاشة الترحيب. أيقونة Android مؤجلة.
+- مؤشرات التفكير للمستخدم: thk-01 Glowing Orb (افتراضي)، thk-02 Liquid Orb، thk-10 Hybrid Core
+- ظهور الرد: إضاءة السطر الأخير أثناء الكتابة. خط الاسم: تقني (class typ-tech). الثيم: thm-01 Obsidian & Silver. اللغة: العربية RTL.
+
+ما نُفذ: AhmedAiLogo.tsx جديد، thk-10 في types وidentity وThinkingIndicator، CSS إضافي في آخر ahmedai.css، تعديلات في App.tsx (استيراد THINKING_EFFECTS والتحقق من القيمة المحفوظة، وclass الاسم typ-tech). نسخ احتياطية موجودة: src_backup (قبل أي تعديل) وsrc_backup_studio.
+
+المشكلة الحالية: Tailwind لا يعمل (كل classes مثل flex وp-4 متجاهلة والواجهة مكسورة؛ الألوان تظهر فقط لأنها من ahmedai.css). الأسباب:
+1) سكربت قديم كتب فوق src/index.css. الأصلي في src_backup/index.css (يبدأ باستيراد خط Cairo).
+2) vite.config.ts فيه plugins:[react()] فقط، بدون plugin @tailwindcss/vite، رغم أن الحزمة في package.json (^4.3.5).
+3) App.css الجديد غير مستورد في أي مكان.
+الحل: سجّل tailwindcss() من @tailwindcss/vite في vite.config.ts، وضع @import "tailwindcss"; أول src/index.css مع إرجاع خط Cairo وإعدادات الأصل بدون تعارض مع متغيرات ahmedai.css. بعدها راجع: الشعار، المؤشرات الثلاثة، توهج الرد، الثيم، تغيير اللغة.
+
+لم يُبنَ بعد (مؤجل): قسم Design Studio دائم داخل التطبيق.
+
+######## ملفات المشروع الحالية ########
+
+=== FILE: package.json
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.4.0"
+  }
+}
+
+=== FILE: vite.config.ts
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+
+=== FILE: index.html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>frontend</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+=== FILE: src_backup/index.css
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  color: #f2f2f5;
+  background: #101116;
+}
+* { box-sizing: border-box; }
+html, body, #root {
+  margin: 0;
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+}
+body { min-height: 100vh; min-height: 100dvh; }
+button, input, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+::selection { background: rgba(167,139,250,.3); }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: #7774; border-radius: 10px; }
+
+=== FILE: src/App.css
+.app{max-width:760px;margin:0 auto;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg);padding-top:env(safe-area-inset-top,0)}
+.hd{display:flex;align-items:center;gap:4px;padding:8px 10px;border-bottom:1px solid var(--bd);flex:none}
+.ttl{flex:1;display:flex;align-items:baseline;gap:10px;padding-inline:4px}
+.ttl b{font-size:17px}
+.st{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:5px}
+.st:before{content:"";width:7px;height:7px;border-radius:50%;background:#ef4444}
+.st.on:before{background:#34d399}
+.ib{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--mu);flex:none}
+.ib:active{background:var(--sf)}.ib.sm{width:30px;height:30px}
+.banner{background:var(--sf);color:var(--mu);font-size:12px;text-align:center;padding:4px;border-bottom:1px solid var(--bd)}
+.msgs{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:18px;overscroll-behavior:contain}
+.m{max-width:94%;line-height:1.8;animation:in .25s ease;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--sf);border:1px solid var(--bd);padding:8px 14px;border-radius:18px 18px 4px 18px;white-space:pre-wrap}
+[dir=rtl] .m.u{border-radius:18px 18px 18px 4px}
+.m.a{align-self:stretch;max-width:100%}
+.m.err{color:var(--mu);display:flex;gap:12px;align-items:center;font-size:14px}
+.m.err button{display:flex;gap:4px;align-items:center;color:var(--ac)}
+.md>*+*{margin-top:10px}
+.md h1,.md h2,.md h3{font-size:16px;line-height:1.4}
+.md ul,.md ol{padding-inline-start:22px}
+.md a{color:var(--ac)}
+.md :not(pre)>code{background:var(--sf);border:1px solid var(--bd);border-radius:5px;padding:0 5px;font-size:13px;direction:ltr;unicode-bidi:isolate}
+.md table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px}
+.md th,.md td{border:1px solid var(--bd);padding:5px 10px;text-align:start;white-space:nowrap}
+.md th{background:var(--sf)}
+.code{background:var(--sf);border:1px solid var(--bd);border-radius:12px;overflow:hidden;text-align:left}
+.code-h{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-bottom:1px solid var(--bd);color:var(--mu);font-size:12px}
+.code-h button{display:flex;gap:4px;align-items:center;color:var(--mu)}
+.code pre{padding:10px 12px;overflow-x:auto;font:13px/1.6 ui-monospace,Menlo,monospace}
+.orb{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8,var(--ac) 45%,transparent 75%);animation:ob 1.8s ease-in-out infinite;box-shadow:0 0 12px color-mix(in srgb,var(--ac) 45%,transparent)}
+.wel{margin:auto;text-align:center;width:100%;padding-bottom:6vh}
+.wel h1{font-size:22px;margin-bottom:4px}.wel p{color:var(--mu);font-size:14px;margin-bottom:18px}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin:0 auto}
+.sg button{padding:11px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);font-size:13.5px;text-align:start}
+.sg button:active{border-color:var(--ac)}
+.cb{padding:6px 12px calc(8px + env(safe-area-inset-bottom,0));flex:none}
+.box{display:flex;align-items:flex-end;gap:2px;background:var(--sf);border:1px solid var(--bd);border-radius:24px;padding:4px 6px}
+.box:focus-within{border-color:var(--ac)}
+.box textarea{flex:1;min-width:0;background:none;border:0;outline:0;resize:none;max-height:140px;padding:9px 6px;line-height:1.5}
+.box textarea::placeholder{color:var(--mu)}
+.send{width:38px;height:38px;border-radius:50%;background:var(--ac);color:var(--af);display:grid;place-items:center;flex:none}
+.send:disabled{opacity:.35}
+.note{text-align:center;color:var(--mu);font-size:11px;padding-top:5px}
+.dr{position:absolute;inset:0;z-index:10;display:flex;pointer-events:none}
+.dr .sh{flex:1;background:#0007;opacity:0;transition:opacity .25s}
+.dr aside{width:80%;max-width:330px;background:var(--bg);border-inline-end:1px solid var(--bd);padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0));display:flex;flex-direction:column;gap:10px;transform:translateX(100%);transition:transform .25s ease}
+[dir=ltr] .dr aside{transform:translateX(-100%)}
+.dr.on{pointer-events:auto}.dr.on .sh{opacity:1}.dr.on aside{transform:none}
+.newc{display:flex;gap:6px;align-items:center;justify-content:center;background:var(--ac);color:var(--af);border-radius:12px;padding:10px;font-weight:600}
+.srch{display:flex;gap:8px;align-items:center;background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:0 10px;color:var(--mu)}
+.srch input{flex:1;background:none;border:0;outline:0;padding:9px 0;min-width:0}
+.cl{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.ci{display:flex;align-items:center;border-radius:10px;color:var(--mu)}
+.ci.on{background:var(--sf);color:var(--tx)}
+.ct{flex:1;text-align:start;padding:9px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--mu);font-size:13px;text-align:center;padding:20px}
+.foot{border-top:1px solid var(--bd);padding-top:8px;display:flex;flex-direction:column}
+.foot button{display:flex;gap:10px;align-items:center;padding:10px 6px;border-radius:10px;color:var(--mu)}
+.foot small{margin-inline-start:auto;font-size:11px}
+.sheet-bg{position:absolute;inset:0;z-index:20;background:#0007;display:flex;align-items:flex-end;animation:fd .2s}
+.sheet{width:100%;background:var(--bg);border-top:1px solid var(--bd);border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0));animation:up .25s ease}
+.sheet h3{font-size:15px;margin-bottom:12px}
+.th{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.th button{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid var(--bd);border-radius:12px;font-size:13px;background:var(--sf)}
+.th button.on{border-color:var(--ac)}
+.th i{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid #fff3}
+.th [data-t=dark] i{background:#7c8cff}.th [data-t=light] i{background:#4f46e5}.th [data-t=midnight] i{background:#4da3ff}
+.th [data-t=ocean] i{background:#22b8cf}.th [data-t=emerald] i{background:#34d399}.th [data-t=gray] i{background:#d4d4d8}
+.toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--bd);padding:6px 16px;border-radius:99px;font-size:13px;z-index:30}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@keyframes ob{50%{transform:scale(1.35);opacity:.7}}
+@keyframes fd{from{opacity:0}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+=== FILE: src/App.tsx
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Menu, Plus, SlidersHorizontal } from 'lucide-react';
+import './styles/ahmedai.css';
+import { IDENTITY_SPEC, THEMES, THINKING_EFFECTS } from './config/ahmedAiIdentity';
+import type {
+  ChatMessage,
+  ChatSession,
+  TextDirection,
+  ThemeId,
+  ThinkingEffectId,
+} from './types/ahmedai';
+import { AhmedAiLogo } from './components/AhmedAiLogo';
+import { ThinkingIndicator } from './components/ThinkingIndicator';
+import { StreamingText } from './components/StreamingText';
+import { AppearanceModal } from './components/AppearanceModal';
+import { Sidebar } from './components/Sidebar';
+import { ChatInput } from './components/ChatInput';
+import { streamAssistantReply } from './services/aiAdapter';
+
+const STORAGE_KEYS = {
+  theme: 'ahmedai_theme_id',
+  thinking: 'ahmedai_thinking_id',
+  direction: 'ahmedai_dir',
+};
+
+const STARTER_PROMPTS = [
+  'لخّص لي فكرة معقدة في 5 نقاط مركزة',
+  'اكتب كود TypeScript نظيف لإدارة الحالة',
+  'ساعدني في تخطيط جدول مذاكرة أسبوعي',
+  'اقترح بنية قاعدة بيانات لمشروع ناشئ',
+];
+
+function createEmptySession(): ChatSession {
+  return {
+    id: `session_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    title: 'محادثة جديدة',
+    updatedAt: Date.now(),
+    messages: [],
+  };
+}
+
+export function App() {
+  const [themeId, setThemeId] = useState<ThemeId>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.theme) as ThemeId | null;
+    return THEMES.some((t) => t.id === saved) ? saved! : IDENTITY_SPEC.defaultTheme;
+  });
+
+  const [thinkingId, setThinkingId] = useState<ThinkingEffectId>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.thinking) as ThinkingEffectId | null;
+    return THINKING_EFFECTS.some((t) => t.id === saved) ? saved! : IDENTITY_SPEC.defaultThinking;
+  });
+
+  const [direction, setDirection] = useState<TextDirection>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.direction) as TextDirection | null;
+    return saved === 'ltr' ? 'ltr' : 'rtl';
+  });
+
+  const [sessions, setSessions] = useState<ChatSession[]>(() => [createEmptySession()]);
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => sessions[0].id);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const activeTheme = useMemo(
+    () => THEMES.find((t) => t.id === themeId) || THEMES[0],
+    [themeId]
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    Object.entries(activeTheme.vars).forEach(([key, val]) => {
+      root.style.setProperty(key, val);
+    });
+    localStorage.setItem(STORAGE_KEYS.theme, themeId);
+  }, [activeTheme, themeId]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.thinking, thinkingId);
+  }, [thinkingId]);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+    document.documentElement.lang = direction === 'rtl' ? 'ar' : 'en';
+    localStorage.setItem(STORAGE_KEYS.direction, direction);
+  }, [direction]);
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) || sessions[0],
+    [sessions, activeSessionId]
+  );
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeSession?.messages.length, isThinking]);
+  const handleStopGeneration = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsThinking(false);
+    setIsGenerating(false);
+
+    setSessions((prev) =>
+      prev.map((session) => {
+        if (session.id !== activeSession.id) return session;
+        return {
+          ...session,
+          messages: session.messages.map((m) =>
+            m.isStreaming ? { ...m, isStreaming: false } : m
+          ),
+        };
+      })
+    );
+  };
+
+  const handleNewChat = () => {
+    if (isGenerating) handleStopGeneration();
+    const fresh = createEmptySession();
+    setSessions((prev) => [fresh, ...prev]);
+    setActiveSessionId(fresh.id);
+  };
+
+  const handleDeleteSession = (id: string) => {
+    setSessions((prev) => {
+      const filtered = prev.filter((s) => s.id !== id);
+      if (filtered.length === 0) {
+        const fresh = createEmptySession();
+        setActiveSessionId(fresh.id);
+        return [fresh];
+      }
+      if (id === activeSessionId) {
+        setActiveSessionId(filtered[0].id);
+      }
+      return filtered;
+    });
+  };
+
+  const handleSendMessage = async (text: string) => {
+    if (isGenerating) return;
+
+    const currentSessionId = activeSession.id;
+    const userMsg: ChatMessage = {
+      id: `msg_${Date.now()}_u`,
+      role: 'user',
+      content: text,
+      timestamp: Date.now(),
+    };
+
+    const assistantMsgId = `msg_${Date.now()}_a`;
+    const assistantPlaceholder: ChatMessage = {
+      id: assistantMsgId,
+      role: 'assistant',
+      content: '',
+      timestamp: Date.now(),
+      isStreaming: true,
+    };
+
+    const updatedHistory = [...activeSession.messages, userMsg];
+
+    setSessions((prev) =>
+      prev.map((session) => {
+        if (session.id !== currentSessionId) return session;
+        const isFirstMessage = session.messages.length === 0;
+        return {
+          ...session,
+          title: isFirstMessage ? text.slice(0, 34) : session.title,
+          updatedAt: Date.now(),
+          messages: [...updatedHistory, assistantPlaceholder],
+        };
+      })
+    );
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    setIsGenerating(true);
+    setIsThinking(true);
+
+    try {
+      await streamAssistantReply(updatedHistory, text, controller.signal, {
+        onThinkingDone: () => {
+          setIsThinking(false);
+        },
+        onChunk: (partialText) => {
+          setSessions((prev) =>
+            prev.map((session) => {
+              if (session.id !== currentSessionId) return session;
+              return {
+                ...session,
+                messages: session.messages.map((m) =>
+                  m.id === assistantMsgId ? { ...m, content: partialText } : m
+                ),
+              };
+            })
+          );
+        },
+        onComplete: (finalText) => {
+          setIsThinking(false);
+          setIsGenerating(false);
+          setSessions((prev) =>
+            prev.map((session) => {
+              if (session.id !== currentSessionId) return session;
+              return {
+                ...session,
+                messages: session.messages.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, content: finalText, isStreaming: false }
+                    : m
+                ),
+              };
+            })
+          );
+        },
+        onError: (errMsg) => {
+          setIsThinking(false);
+          setIsGenerating(false);
+          setSessions((prev) =>
+            prev.map((session) => {
+              if (session.id !== currentSessionId) return session;
+              return {
+                ...session,
+                messages: session.messages.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, content: errMsg, isStreaming: false, isError: true }
+                    : m
+                ),
+              };
+            })
+          );
+        },
+      });
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        setIsThinking(false);
+        setIsGenerating(false);
+      }
+    }
+  };
+  const hasMessages = activeSession.messages.length > 0;
+
+  return (
+    <div
+      dir={direction}
+      className="flex h-[100dvh] w-full overflow-hidden"
+      style={{
+        backgroundColor: 'var(--bg-primary)',
+        color: 'var(--text-primary)',
+      }}
+    >
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        sessions={sessions}
+        activeSessionId={activeSession.id}
+        onSelectSession={setActiveSessionId}
+        onNewChat={handleNewChat}
+        onDeleteSession={handleDeleteSession}
+        onOpenAppearance={() => setAppearanceOpen(true)}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        <header
+          className="h-14 px-3 sm:px-5 flex items-center justify-between border-b shrink-0"
+          style={{
+            backgroundColor: 'var(--bg-primary)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="فتح القائمة"
+              className="p-2 rounded-xl border lg:hidden"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <AhmedAiLogo size={26} wordmarkSize="md" />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAppearanceOpen(true)}
+              aria-label="تخصيص المظهر ومؤشر التفكير"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--logo-secondary)' }} />
+              <span className="hidden sm:inline">المظهر والتأثيرات</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNewChat}
+              aria-label="محادثة جديدة"
+              className="p-2 rounded-xl border transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-3 sm:px-6">
+          {!hasMessages ? (
+            <div className="h-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center py-8 px-2">
+              <div
+                className="p-4 rounded-2xl border mb-5"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  boxShadow: '0 12px 32px -12px var(--accent-glow)',
+                }}
+              >
+                <AhmedAiLogo size={48} showWordmark={false} />
+              </div>
+
+              <h1 className="typ-tech text-3xl sm:text-4xl mb-2" dir="ltr">
+                <span>Ahmed</span>
+                <span style={{ color: 'var(--logo-secondary)' }}>AI</span>
+              </h1>
+
+              <p
+                className="text-sm max-w-md mb-8 leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                مساعدك الذكي للتحليل والبرمجة وصياغة الأفكار بدقة وسرعة.
+              </p>
+
+              <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {STARTER_PROMPTS.map((prompt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSendMessage(prompt)}
+                    className="p-3.5 rounded-xl border text-start text-xs sm:text-sm font-medium transition-all hover:opacity-90"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="max-w-3xl mx-auto py-5 space-y-5">
+              {activeSession.messages.map((msg) => {
+                if (msg.role === 'user') {
+                  return (
+                    <div key={msg.id} className="flex justify-end">
+                      <div
+                        className="max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl rounded-ee-sm border text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words"
+                        style={{
+                          backgroundColor: 'var(--bg-user-bubble)',
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {msg.content}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const showThinkingHere = msg.isStreaming && isThinking && !msg.content;
+
+                return (
+                  <div key={msg.id} className="w-full">
+                    {showThinkingHere ? (
+                      <ThinkingIndicator
+                        effect={thinkingId}
+                        label={direction === 'rtl' ? 'يفكر...' : 'Thinking...'}
+                      />
+                    ) : (
+                      <StreamingText
+                        content={msg.content}
+                        isStreaming={msg.isStreaming}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+        </main>
+
+        <ChatInput
+          onSend={handleSendMessage}
+          onStop={handleStopGeneration}
+          isGenerating={isGenerating}
+          placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى AhmedAI...' : 'Message AhmedAI...'}
+        />
+      </div>
+
+      <AppearanceModal
+        isOpen={appearanceOpen}
+        onClose={() => setAppearanceOpen(false)}
+        selectedTheme={themeId}
+        onSelectTheme={setThemeId}
+        selectedThinking={thinkingId}
+        onSelectThinking={setThinkingId}
+        direction={direction}
+        onToggleDirection={() => setDirection((d) => (d === 'rtl' ? 'ltr' : 'rtl'))}
+      />
+    </div>
+  );
+}
+
+export default App;
+
+=== FILE: src/Message.tsx
+import { useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Check, Copy, RotateCw } from 'lucide-react'
+import type { Msg, Strings } from './lib'
+
+function CodeBlock({ lang, text, t }: { lang: string; text: string; t: Strings }) {
+  const [ok, setOk] = useState(false)
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1500) } catch { /* ignore */ }
+  }
+  return (
+    <div className="code" dir="ltr">
+      <div className="code-h">
+        <span>{lang || 'code'}</span>
+        <button onClick={copy}>{ok ? <Check size={14} /> : <Copy size={14} />}{ok ? t.copied : t.copy}</button>
+      </div>
+      <pre><code>{text}</code></pre>
+    </div>
+  )
+}
+
+export default function Message({ msg, t, onRetry }: { msg: Msg; t: Strings; onRetry: () => void }) {
+  if (msg.role === 'user') return <div className="m u">{msg.text}</div>
+  if (msg.error) {
+    return (
+      <div className="m a err">
+        <span>{t.err}</span>
+        <button onClick={onRetry}><RotateCw size={14} />{t.retry}</button>
+      </div>
+    )
+  }
+  const Pre = ({ children }: { children?: ReactNode }) => {
+    const el = children as ReactElement<{ className?: string; children?: ReactNode }>
+    const lang = /language-(\w+)/.exec(el?.props?.className || '')?.[1] || ''
+    const text = String(el?.props?.children ?? '').replace(/\n$/, '')
+    return <CodeBlock lang={lang} text={text} t={t} />
+  }
+  return (
+    <div className="m a md">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: Pre }}>{msg.text}</ReactMarkdown>
+    </div>
+  )
+}
+
+=== FILE: src/components/AhmedAiLogo.tsx
+import { useState } from 'react';
+import type React from 'react';
+
+interface AhmedAiLogoProps {
+  size?: number;
+  showWordmark?: boolean;
+  wordmarkSize?: 'sm' | 'md' | 'lg';
+}
+
+export const AhmedAiLogo: React.FC<AhmedAiLogoProps> = ({
+  size = 28,
+  showWordmark = true,
+  wordmarkSize = 'md',
+}) => {
+  const [failed, setFailed] = useState(false);
+  const textSizeClass =
+    wordmarkSize === 'lg' ? 'text-2xl sm:text-3xl' : wordmarkSize === 'sm' ? 'text-base' : 'text-lg';
+
+  return (
+    <div className="inline-flex items-center gap-2.5 select-none" dir="ltr">
+      {failed ? (
+        <span
+          className="shrink-0"
+          style={{
+            width: size,
+            height: size,
+            borderRadius: '22%',
+            border: '1px solid var(--border-strong)',
+            backgroundColor: 'var(--bg-elevated)',
+          }}
+        />
+      ) : (
+        <img
+          src="/robot.jpg"
+          width={size}
+          height={size}
+          alt=""
+          aria-hidden="true"
+          onError={() => setFailed(true)}
+          className="shrink-0"
+          style={{
+            borderRadius: '22%',
+            objectFit: 'cover',
+            border: '1px solid var(--border-strong)',
+          }}
+        />
+      )}
+
+      {showWordmark && (
+        <span className={`typ-tech ${textSizeClass} tracking-tight`}>
+          <span style={{ color: 'var(--text-primary)' }}>Ahmed</span>
+          <span style={{ color: 'var(--logo-secondary)' }}>AI</span>
+        </span>
+      )}
+    </div>
+  );
+};
+
+=== FILE: src/components/AppearanceModal.tsx
+import type React from 'react';
+import { Check, Globe, Palette, Sparkles, X } from 'lucide-react';
+import { THEMES, THINKING_EFFECTS } from '../config/ahmedAiIdentity';
+import type { TextDirection, ThemeId, ThinkingEffectId } from '../types/ahmedai';
+import { ThinkingIndicator } from './ThinkingIndicator';
+
+interface AppearanceModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedTheme: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
+  selectedThinking: ThinkingEffectId;
+  onSelectThinking: (effect: ThinkingEffectId) => void;
+  direction: TextDirection;
+  onToggleDirection: () => void;
+}
+
+export const AppearanceModal: React.FC<AppearanceModalProps> = ({
+  isOpen,
+  onClose,
+  selectedTheme,
+  onSelectTheme,
+  selectedThinking,
+  onSelectThinking,
+  direction,
+  onToggleDirection,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border shadow-2xl overflow-hidden"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+          color: 'var(--text-primary)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="flex items-center justify-between px-4 py-3.5 border-b shrink-0"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div>
+            <h2 className="text-base font-bold">تخصيص المظهر والتأثيرات</h2>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              اختر نظام الألوان وشكل مؤشر التفكير المفضل لديك
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق"
+            className="p-2 rounded-xl border transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 overflow-y-auto space-y-6">
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+              <Palette className="w-3.5 h-3.5" />
+              <span>نظام الألوان والثيم</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {THEMES.map((theme) => {
+                const active = selectedTheme === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => onSelectTheme(theme.id)}
+                    className="flex items-center justify-between p-3 rounded-xl border text-start transition-all"
+                    style={{
+                      backgroundColor: theme.vars['--bg-primary'],
+                      borderColor: active ? theme.vars['--accent-primary'] : theme.vars['--border-subtle'],
+                      boxShadow: active ? `0 0 0 1px ${theme.vars['--accent-primary']}` : 'none',
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border"
+                          style={{
+                            backgroundColor: theme.vars['--accent-primary'],
+                            borderColor: theme.vars['--border-strong'],
+                          }}
+                        />
+                        <span
+                          className="text-xs font-bold truncate"
+                          style={{ color: theme.vars['--text-primary'] }}
+                        >
+                          {theme.nameAr}
+                        </span>
+                      </div>
+                      <span
+                        className="block text-[10px] font-mono mt-1"
+                        style={{ color: theme.vars['--text-secondary'] }}
+                      >
+                        {theme.code} · {theme.nameEn}
+                      </span>
+                    </div>
+                    {active && (
+                      <Check
+                        className="w-4 h-4 shrink-0 ms-1"
+                        style={{ color: theme.vars['--accent-primary'] }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>مؤشر التفكير المتحرك</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {THINKING_EFFECTS.map((item) => {
+                const active = selectedThinking === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectThinking(item.id)}
+                    className="flex items-center gap-3 p-3 rounded-xl border text-start transition-all"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-elevated)' : 'var(--bg-primary)',
+                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <ThinkingIndicator effect={item.id} compact />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold truncate">{item.nameAr}</span>
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />}
+                      </div>
+                      <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                        {item.descriptionAr}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="pt-1">
+            <button
+              type="button"
+              onClick={onToggleDirection}
+              className="w-full flex items-center justify-between p-3 rounded-xl border transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div className="flex items-center gap-2.5">
+                <Globe className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+                <span className="text-xs font-semibold">اتجاه الواجهة (RTL / LTR)</span>
+              </div>
+              <span
+                className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                }}
+              >
+                {direction.toUpperCase()}
+              </span>
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=== FILE: src/components/ChatInput.tsx
+import { useRef, useState, type FC, type KeyboardEvent } from 'react';
+import { ArrowUp, Square } from 'lucide-react';
+
+interface ChatInputProps {
+  onSend: (text: string) => void;
+  onStop: () => void;
+  isGenerating: boolean;
+  placeholder?: string;
+}
+
+export const ChatInput: FC<ChatInputProps> = ({
+  onSend,
+  onStop,
+  isGenerating,
+  placeholder = 'اكتب رسالتك هنا...',
+}) => {
+  const [value, setValue] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const adjustHeight = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  };
+
+  const handleSubmit = () => {
+    const trimmed = value.trim();
+    if (!trimmed || isGenerating) return;
+    onSend(trimmed);
+    setValue('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
+  const canSend = value.trim().length > 0;
+
+  return (
+    <div
+      className="px-3 sm:px-4 pt-2 pb-3 sm:pb-4 border-t shrink-0"
+      style={{
+        backgroundColor: 'var(--bg-primary)',
+        borderColor: 'var(--border-subtle)',
+      }}
+    >
+      <div
+        className="max-w-3xl mx-auto flex items-end gap-2 rounded-2xl border p-2 transition-colors"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+        }}
+      >
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            adjustHeight();
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className="flex-1 bg-transparent resize-none border-0 outline-none px-2.5 py-2 text-sm sm:text-[15px] leading-relaxed max-h-[150px]"
+          style={{ color: 'var(--text-primary)' }}
+        />
+
+        {isGenerating ? (
+          <button
+            type="button"
+            onClick={onStop}
+            aria-label="إيقاف التوليد"
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform active:scale-95"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <Square className="w-4 h-4 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!canSend}
+            aria-label="إرسال"
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all active:scale-95 disabled:opacity-35"
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              color: 'var(--accent-contrast)',
+            }}
+          >
+            <ArrowUp className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+=== FILE: src/components/Sidebar.tsx
+import type React from 'react';
+import { MessageSquare, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import type { ChatSession } from '../types/ahmedai';
+import { AhmedAiLogo } from './AhmedAiLogo';
+
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+  sessions: ChatSession[];
+  activeSessionId: string;
+  onSelectSession: (id: string) => void;
+  onNewChat: () => void;
+  onDeleteSession: (id: string) => void;
+  onOpenAppearance: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  isOpen,
+  onClose,
+  sessions,
+  activeSessionId,
+  onSelectSession,
+  onNewChat,
+  onDeleteSession,
+  onOpenAppearance,
+}) => {
+  return (
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      <aside
+        className={`fixed lg:static inset-y-0 start-0 z-40 w-72 flex flex-col border-e transition-transform duration-200 ease-out ${
+          isOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full lg:translate-x-0'
+        }`}
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div
+          className="h-14 px-4 flex items-center justify-between border-b shrink-0"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <AhmedAiLogo size={24} wordmarkSize="sm" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق القائمة"
+            className="p-1.5 rounded-lg lg:hidden"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              onNewChat();
+              onClose();
+            }}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold border transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              color: 'var(--accent-contrast)',
+              borderColor: 'var(--accent-primary)',
+            }}
+          >
+            <Plus className="w-4 h-4" />
+            <span>محادثة جديدة</span>
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 space-y-1">
+          <div
+            className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            المحادثات السابقة
+          </div>
+          {sessions.map((session) => {
+            const isActive = session.id === activeSessionId;
+            return (
+              <div
+                key={session.id}
+                className="group flex items-center justify-between rounded-xl border transition-colors"
+                style={{
+                  backgroundColor: isActive ? 'var(--bg-elevated)' : 'transparent',
+                  borderColor: isActive ? 'var(--border-strong)' : 'transparent',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectSession(session.id);
+                    onClose();
+                  }}
+                  className="flex-1 flex items-center gap-2.5 py-2.5 px-3 text-start min-w-0"
+                >
+                  <MessageSquare
+                    className="w-3.5 h-3.5 shrink-0"
+                    style={{
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                    }}
+                  />
+                  <span
+                    className="text-xs font-medium truncate"
+                    style={{
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {session.title}
+                  </span>
+                </button>
+                {sessions.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteSession(session.id)}
+                    aria-label="حذف المحادثة"
+                    className="p-2 opacity-70 hover:opacity-100 transition-opacity"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div
+          className="p-3 border-t shrink-0"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onOpenAppearance();
+              onClose();
+            }}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--logo-secondary)' }} />
+              <span>الثيمات ومؤشرات التفكير</span>
+            </span>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+};
+
+=== FILE: src/components/StreamingText.tsx
+import React, { useState } from 'react';
+import { Check, Copy } from 'lucide-react';
+
+interface StreamingTextProps {
+  content: string;
+  isStreaming?: boolean;
+}
+
+const CodeBlock: React.FC<{ language: string; code: string }> = ({ language, code }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Fallback ignored on restricted webviews
+    }
+  };
+
+  return (
+    <div
+      className="my-3 rounded-xl overflow-hidden border"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-subtle)',
+      }}
+      dir="ltr"
+    >
+      <div
+        className="flex items-center justify-between px-3.5 py-2 text-xs border-b"
+        style={{
+          backgroundColor: 'var(--bg-elevated)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-secondary)',
+        }}
+      >
+        <span className="font-mono uppercase tracking-wider text-[11px]">
+          {language || 'code'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors hover:opacity-80"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </div>
+      <pre className="p-3.5 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed">
+        <code style={{ color: 'var(--text-primary)' }}>{code}</code>
+      </pre>
+    </div>
+  );
+};
+
+export const StreamingText: React.FC<StreamingTextProps> = ({ content, isStreaming }) => {
+  const segments = content.split(/(```[\s\S]*?```)/g);
+
+  const renderInline = (text: string) => {
+    const parts = text.split(/(\*\*.*?\*\*|`[^`]+`)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <strong key={i} className="font-bold" style={{ color: 'var(--text-primary)' }}>
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (part.startsWith('`') && part.endsWith('`')) {
+        return (
+          <code
+            key={i}
+            dir="ltr"
+            className="px-1.5 py-0.5 mx-0.5 rounded text-[0.88em] font-mono border"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            {part.slice(1, -1)}
+          </code>
+        );
+      }
+      return <React.Fragment key={i}>{part}</React.Fragment>;
+    });
+  };
+  const renderTextBlock = (block: string, blockIdx: number) => {
+    const lines = block.split('\n');
+    return (
+      <div key={blockIdx} className="space-y-2">
+        {lines.map((line, lineIdx) => {
+          const trimmed = line.trim();
+          if (!trimmed) return <div key={lineIdx} className="h-1" />;
+
+          if (trimmed.startsWith('### ')) {
+            return (
+              <h3
+                key={lineIdx}
+                className="text-base font-bold pt-2"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {renderInline(trimmed.slice(4))}
+              </h3>
+            );
+          }
+          if (trimmed.startsWith('## ')) {
+            return (
+              <h2
+                key={lineIdx}
+                className="text-lg font-extrabold pt-2"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {renderInline(trimmed.slice(3))}
+              </h2>
+            );
+          }
+          if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            return (
+              <div key={lineIdx} className="flex items-start gap-2.5 ps-1">
+                <span
+                  className="mt-2 w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--logo-secondary)' }}
+                />
+                <p className="leading-relaxed text-[15px]">{renderInline(trimmed.slice(2))}</p>
+              </div>
+            );
+          }
+          if (/^\d+\.\s/.test(trimmed)) {
+            const match = trimmed.match(/^(\d+\.)\s(.*)$/);
+            if (match) {
+              return (
+                <div key={lineIdx} className="flex items-start gap-2 ps-1">
+                  <span
+                    className="font-mono text-xs font-bold mt-1 shrink-0"
+                    style={{ color: 'var(--logo-secondary)' }}
+                  >
+                    {match[1]}
+                  </span>
+                  <p className="leading-relaxed text-[15px]">{renderInline(match[2])}</p>
+                </div>
+              );
+            }
+          }
+
+          const isLastActiveLine = isStreaming && lineIdx === lines.length - 1;
+          return (
+            <p
+              key={lineIdx}
+              className={`leading-relaxed text-[15px] ${
+                isLastActiveLine ? 'str-focus-sharpen' : ''
+              }`}
+            >
+              {renderInline(line)}
+            </p>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ color: 'var(--text-primary)' }} className="break-words">
+      {segments.map((segment, index) => {
+        if (segment.startsWith('```') && segment.endsWith('```')) {
+          const inner = segment.slice(3, -3);
+          const firstNewline = inner.indexOf('\n');
+          const lang = firstNewline !== -1 ? inner.slice(0, firstNewline).trim() : '';
+          const code = firstNewline !== -1 ? inner.slice(firstNewline + 1) : inner;
+          return <CodeBlock key={index} language={lang} code={code} />;
+        }
+        return renderTextBlock(segment, index);
+      })}
+    </div>
+  );
+};
+
+=== FILE: src/components/ThinkingIndicator.tsx
+import type React from 'react';
+import type { ThinkingEffectId } from '../types/ahmedai';
+
+interface ThinkingIndicatorProps {
+  effect: ThinkingEffectId;
+  label?: string;
+  compact?: boolean;
+}
+
+export const ThinkingIndicator: React.FC<ThinkingIndicatorProps> = ({
+  effect,
+  label,
+  compact = false,
+}) => {
+  const renderVisual = () => {
+    switch (effect) {
+      case 'thk-02':
+        return <div className="thk-liquid-orb" aria-hidden="true" />;
+
+      case 'thk-01':
+        return <div className="thk-luminous-orb" aria-hidden="true" />;
+
+      case 'thk-03':
+        return (
+          <div className="relative w-6 h-6 flex items-center justify-center" aria-hidden="true">
+            <span
+              className="thk-plasma-outer absolute inset-0 rounded-full border-2 border-dashed"
+              style={{ borderColor: 'var(--thinking-color)' }}
+            />
+            <span
+              className="thk-plasma-inner w-3 h-3 rounded-full"
+              style={{
+                background: 'var(--thinking-color)',
+                boxShadow: '0 0 10px var(--thinking-color)',
+              }}
+            />
+          </div>
+        );
+
+      case 'thk-04':
+        return (
+          <svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true">
+            <line x1="4" y1="11" x2="13" y2="4" stroke="var(--border-strong)" strokeWidth="1.2" />
+            <line x1="4" y1="11" x2="13" y2="18" stroke="var(--border-strong)" strokeWidth="1.2" />
+            <line x1="13" y1="4" x2="22" y2="11" stroke="var(--border-strong)" strokeWidth="1.2" />
+            <line x1="13" y1="18" x2="22" y2="11" stroke="var(--border-strong)" strokeWidth="1.2" />
+            <circle cx="4" cy="11" r="2.5" fill="var(--thinking-color)" className="thk-neural-dot-1" />
+            <circle cx="13" cy="4" r="2.5" fill="var(--thinking-color)" className="thk-neural-dot-2" />
+            <circle cx="13" cy="18" r="2.5" fill="var(--thinking-color)" className="thk-neural-dot-3" />
+            <circle cx="22" cy="11" r="2.5" fill="var(--thinking-color)" className="thk-neural-dot-4" />
+          </svg>
+        );
+
+      case 'thk-05':
+        return (
+          <div className="flex items-center gap-1 h-5" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((idx) => (
+              <span
+                key={idx}
+                className={`w-1 h-4 rounded-full thk-wave-bar-${idx}`}
+                style={{ backgroundColor: 'var(--thinking-color)' }}
+              />
+            ))}
+          </div>
+        );
+
+      case 'thk-10':
+        return <div className="thk-hybrid" aria-hidden="true"><b /><i /></div>;
+
+      case 'thk-07':
+        return (
+          <div className="relative w-6 h-6 flex items-center justify-center" aria-hidden="true">
+            <span
+              className="thk-plasma-outer absolute inset-0 rounded-full border-2 border-t-transparent"
+              style={{ borderColor: 'var(--thinking-color)', borderTopColor: 'transparent' }}
+            />
+            <span
+              className="thk-plasma-inner absolute inset-1.5 rounded-full border border-b-transparent"
+              style={{ borderColor: 'var(--logo-secondary)', borderBottomColor: 'transparent' }}
+            />
+          </div>
+        );
+    }
+  };
+
+  if (compact) {
+    return <div className="inline-flex items-center justify-center">{renderVisual()}</div>;
+  }
+
+  return (
+    <div
+      className="inline-flex items-center gap-3 py-2 px-1 select-none"
+      role="status"
+      aria-live="polite"
+    >
+      {renderVisual()}
+      {label && (
+        <span
+          className="text-xs font-medium tracking-wide animate-pulse"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {label}
+        </span>
+      )}
+    </div>
+  );
+};
+
+=== FILE: src/config/ahmedAiIdentity.ts
+import type { ThemeConfig, ThemeId, ThinkingConfig, ThinkingEffectId } from '../types/ahmedai';
+
+export const IDENTITY_SPEC = {
+  ui: 'UI-05',
+  defaultThinking: 'thk-01' as ThinkingEffectId,
+  streaming: 'STR-07',
+  logo: 'LOG-01',
+  typography: 'TYP-08',
+  defaultTheme: 'thm-01' as ThemeId,
+};
+
+export const THEMES: ThemeConfig[] = [
+  {
+    id: 'thm-01',
+    code: 'THM-01',
+    nameAr: 'أوبسيديان وفضي',
+    nameEn: 'Obsidian & Silver',
+    vars: {
+      '--bg-primary': '#090A0D',
+      '--bg-surface': '#111318',
+      '--bg-elevated': '#181B22',
+      '--bg-user-bubble': '#1C2029',
+      '--border-subtle': '#232733',
+      '--border-strong': '#343A4B',
+      '--text-primary': '#F3F5F8',
+      '--text-secondary': '#A3ABB9',
+      '--text-muted': '#6B7280',
+      '--accent-primary': '#E2E6EE',
+      '--accent-contrast': '#090A0D',
+      '--accent-glow': 'rgba(226, 230, 238, 0.16)',
+      '--thinking-color': '#CBD5E1',
+      '--logo-primary': '#F1F5F9',
+      '--logo-secondary': '#94A3B8',
+      '--status-ready': '#34D399',
+      '--status-error': '#F87171',
+    },
+  },
+  {
+    id: 'thm-02',
+    code: 'THM-02',
+    nameAr: 'فحمي وبلاتيني',
+    nameEn: 'Graphite & Platinum',
+    vars: {
+      '--bg-primary': '#111317',
+      '--bg-surface': '#191C22',
+      '--bg-elevated': '#22262F',
+      '--bg-user-bubble': '#262B36',
+      '--border-subtle': '#2E3440',
+      '--border-strong': '#434C5E',
+      '--text-primary': '#ECEFF4',
+      '--text-secondary': '#9CA3AF',
+      '--text-muted': '#6E7685',
+      '--accent-primary': '#D8DEE9',
+      '--accent-contrast': '#111317',
+      '--accent-glow': 'rgba(216, 222, 233, 0.18)',
+      '--thinking-color': '#E5E9F0',
+      '--logo-primary': '#ECEFF4',
+      '--logo-secondary': '#8892A4',
+      '--status-ready': '#4ADE80',
+      '--status-error': '#FB7185',
+    },
+  },
+  {
+    id: 'thm-03',
+    code: 'THM-03',
+    nameAr: 'أزرق ليلي عميق',
+    nameEn: 'Midnight Blue',
+    vars: {
+      '--bg-primary': '#070D19',
+      '--bg-surface': '#0E1729',
+      '--bg-elevated': '#15223B',
+      '--bg-user-bubble': '#192947',
+      '--border-subtle': '#1E3154',
+      '--border-strong': '#2D487A',
+      '--text-primary': '#F0F6FF',
+      '--text-secondary': '#93B0D8',
+      '--text-muted': '#5B77A1',
+      '--accent-primary': '#60A5FA',
+      '--accent-contrast': '#061021',
+      '--accent-glow': 'rgba(96, 165, 250, 0.22)',
+      '--thinking-color': '#7DD3FC',
+      '--logo-primary': '#E0F2FE',
+      '--logo-secondary': '#38BDF8',
+      '--status-ready': '#34D399',
+      '--status-error': '#F87171',
+    },
+  },
+  {
+    id: 'thm-06',
+    code: 'THM-06',
+    nameAr: 'زمردي داكن',
+    nameEn: 'Dark Emerald',
+    vars: {
+      '--bg-primary': '#06110D',
+      '--bg-surface': '#0C1D17',
+      '--bg-elevated': '#122A21',
+      '--bg-user-bubble': '#163328',
+      '--border-subtle': '#1C3F32',
+      '--border-strong': '#295C49',
+      '--text-primary': '#ECFDF5',
+      '--text-secondary': '#8FC4B0',
+      '--text-muted': '#528572',
+      '--accent-primary': '#34D399',
+      '--accent-contrast': '#04140E',
+      '--accent-glow': 'rgba(52, 211, 153, 0.2)',
+      '--thinking-color': '#6EE7B7',
+      '--logo-primary': '#D1FAE5',
+      '--logo-secondary': '#10B981',
+      '--status-ready': '#34D399',
+      '--status-error': '#F87171',
+    },
+  },
+  {
+    id: 'thm-08',
+    code: 'THM-08',
+    nameAr: 'برونزي داكن دافئ',
+    nameEn: 'Warm Dark Bronze',
+    vars: {
+      '--bg-primary': '#110D0A',
+      '--bg-surface': '#1B1510',
+      '--bg-elevated': '#261E17',
+      '--bg-user-bubble': '#2E241C',
+      '--border-subtle': '#382C22',
+      '--border-strong': '#524032',
+      '--text-primary': '#FAF5F0',
+      '--text-secondary': '#C2B2A3',
+      '--text-muted': '#857466',
+      '--accent-primary': '#D4A373',
+      '--accent-contrast': '#140E09',
+      '--accent-glow': 'rgba(212, 163, 115, 0.2)',
+      '--thinking-color': '#E6CCB2',
+      '--logo-primary': '#F5EBE0',
+      '--logo-secondary': '#D4A373',
+      '--status-ready': '#4ADE80',
+      '--status-error': '#F87171',
+    },
+  },
+  {
+    id: 'thm-12',
+    code: 'THM-12',
+    nameAr: 'نهاري نقي',
+    nameEn: 'Pure Minimal Light',
+    isLight: true,
+    vars: {
+      '--bg-primary': '#F8FAFC',
+      '--bg-surface': '#FFFFFF',
+      '--bg-elevated': '#F1F5F9',
+      '--bg-user-bubble': '#E2E8F0',
+      '--border-subtle': '#E2E8F0',
+      '--border-strong': '#CBD5E1',
+      '--text-primary': '#0F172A',
+      '--text-secondary': '#475569',
+      '--text-muted': '#94A3B8',
+      '--accent-primary': '#1E293B',
+      '--accent-contrast': '#FFFFFF',
+      '--accent-glow': 'rgba(15, 23, 42, 0.1)',
+      '--thinking-color': '#334155',
+      '--logo-primary': '#0F172A',
+      '--logo-secondary': '#64748B',
+      '--status-ready': '#10B981',
+      '--status-error': '#EF4444',
+    },
+  },
+];
+
+export const THINKING_EFFECTS: ThinkingConfig[] = [
+  {
+    id: 'thk-01',
+    code: 'THK-01',
+    nameAr: 'كرة ضوئية متوهجة',
+    nameEn: 'Glowing Orb',
+    descriptionAr: 'توهج كروي هادئ يتنفس بنعومة (الافتراضي)',
+  },
+  {
+    id: 'thk-02',
+    code: 'THK-02',
+    nameAr: 'كرة سائلة متحركة',
+    nameEn: 'Liquid Orb',
+    descriptionAr: 'نواة سائلة تتشكل بانسيابية عضوية',
+  },
+  {
+    id: 'thk-10',
+    code: 'THK-10',
+    nameAr: 'نواة هجينة',
+    nameEn: 'Hybrid Core',
+    descriptionAr: 'نواة مضيئة بحلقة وجسيم يدور حولها',
+  },
+];
+
+=== FILE: src/index.css
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;font-size:15px;line-height:1.6;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+textarea,input{font:inherit;color:inherit}
+:root,[data-theme=dark]{--bg:#0d0f14;--sf:#171a22;--tx:#e8eaf0;--mu:#8b92a3;--ac:#7c8cff;--bd:#252a36;--af:#0d0f14}
+[data-theme=light]{--bg:#fafafa;--sf:#ffffff;--tx:#15171c;--mu:#6b7280;--ac:#4f46e5;--bd:#e5e7eb;--af:#ffffff}
+[data-theme=midnight]{--bg:#070b1a;--sf:#0f1730;--tx:#e6ecff;--mu:#7f8db5;--ac:#4da3ff;--bd:#1c2850;--af:#061022}
+[data-theme=ocean]{--bg:#08171c;--sf:#0e262e;--tx:#e4f4f7;--mu:#7fa6af;--ac:#22b8cf;--bd:#173a45;--af:#05161b}
+[data-theme=emerald]{--bg:#07140f;--sf:#0e231a;--tx:#e5f5ec;--mu:#7fae98;--ac:#34d399;--bd:#17382a;--af:#05140d}
+[data-theme=gray]{--bg:#18181b;--sf:#232326;--tx:#ececec;--mu:#9a9aa0;--ac:#d4d4d8;--bd:#323236;--af:#18181b}
+body{background:var(--bg);color:var(--tx)}
+
+=== FILE: src/lib.ts
+export type Lang = 'ar' | 'en'
+export type Theme = 'dark' | 'light' | 'midnight' | 'ocean' | 'emerald' | 'gray'
+export interface Msg { id: string; role: 'user' | 'assistant'; text: string; error?: boolean }
+export interface Chat { id: string; title: string; msgs: Msg[] }
+
+export const THEMES: Theme[] = ['dark', 'light', 'midnight', 'ocean', 'emerald', 'gray']
+export const THEME_NAMES: Record<Theme, string> = {
+  dark: 'Dark Professional', light: 'Light Professional', midnight: 'Midnight',
+  ocean: 'Ocean', emerald: 'Emerald', gray: 'Neutral Gray',
+}
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+
+export function load<T>(k: string, d: T): T {
+  try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d } catch { return d }
+}
+export function save(k: string, v: unknown) {
+  try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ }
+}
+
+const PLACEHOLDER =
+  'واجهة AhmedAI جاهزة. هذه رسالة تجريبية مؤقتة، والخطوة القادمة هي توصيل نموذج Nile-Chat حتى تحصل على ردود حقيقية.'
+
+// نقطة الاتصال الوحيدة بالنموذج. استبدل جسم الدالة بمنطقك الفعلي عند توصيل Nile-Chat.
+export async function askModel(_history: Msg[], signal: AbortSignal): Promise<string> {
+  await new Promise<void>((res, rej) => {
+    const t = setTimeout(res, 1200)
+    signal.addEventListener('abort', () => {
+      clearTimeout(t)
+      rej(new DOMException('Aborted', 'AbortError'))
+    })
+  })
+  return PLACEHOLDER
+}
+
+export const STR = {
+  ar: {
+    name: 'AhmedAI', ready: 'جاهز', offline: 'غير متصل', ph: 'اكتب رسالتك...',
+    note: 'قد يخطئ الذكاء الاصطناعي. تحقّق من المعلومات المهمة.',
+    hello: 'مرحبًا، كيف أساعدك؟', hint: 'ابدأ بسؤال أو اختر اقتراحًا',
+    sugg: ['لخّص لي نصًا', 'اشرح لي مفهومًا', 'اكتب لي كودًا', 'ساعدني في كتابة رسالة'],
+    newChat: 'محادثة جديدة', search: 'بحث في المحادثات', none: 'لا توجد محادثات',
+    chats: 'المحادثات', settings: 'المظهر والإعدادات', account: 'الحساب', soon: 'قريبًا',
+    del: 'حذف', delAsk: 'حذف هذه المحادثة؟', retry: 'إعادة المحاولة', err: 'تعذّر الحصول على رد.',
+    copy: 'نسخ', copied: 'تم النسخ', theme: 'المظهر', menu: 'القائمة', stop: 'إيقاف', send: 'إرسال',
+    offBanner: 'لا يوجد اتصال بالإنترنت', lang: 'تغيير اللغة', thinking: 'يفكر',
+  },
+  en: {
+    name: 'AhmedAI', ready: 'Ready', offline: 'Offline', ph: 'Type your message...',
+    note: 'AI can make mistakes. Verify important info.',
+    hello: 'Hello, how can I help?', hint: 'Start with a question or pick a suggestion',
+    sugg: ['Summarize a text', 'Explain a concept', 'Write me some code', 'Help me draft a message'],
+    newChat: 'New chat', search: 'Search chats', none: 'No chats yet',
+    chats: 'Chats', settings: 'Appearance & settings', account: 'Account', soon: 'Coming soon',
+    del: 'Delete', delAsk: 'Delete this chat?', retry: 'Retry', err: 'Could not get a reply.',
+    copy: 'Copy', copied: 'Copied', theme: 'Theme', menu: 'Menu', stop: 'Stop', send: 'Send',
+    offBanner: 'No internet connection', lang: 'Change language', thinking: 'Thinking',
+  },
+}
+export type Strings = typeof STR.ar
+
+=== FILE: src/main.tsx
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+=== FILE: src/services/aiAdapter.ts
+import type { ChatMessage } from '../types/ahmedai';
+
+export interface StreamHandlers {
+  onThinkingDone: () => void;
+  onChunk: (partialText: string) => void;
+  onComplete: (finalText: string) => void;
+  onError: (errorMessage: string) => void;
+}
+
+export async function streamAssistantReply(
+  _history: ChatMessage[],
+  _userPrompt: string,
+  signal: AbortSignal,
+  handlers: StreamHandlers
+): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, 1100);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+
+  if (signal.aborted) return;
+  handlers.onThinkingDone();
+
+  const demoResponse = `أهلاً بك في **AhmedAI** بالهوية الجديدة (**UI-05 Graphite Silver**).
+
+تم تفعيل جميع اختياراتك بنجاح:
+- الشعار المعماري المجرد **LOG-01** مع الخط العريض **TYP-08**.
+- مؤشر التفكير السائل **THK-02** مع إمكانية التبديل بين **6 مؤشرات متحركة**.
+- حركة تدفق النص بوضوح تدريجي **STR-07** مع **6 ثيمات** قابلة للتخصيص.
+
+\`\`\`typescript
+// اربط هذا الجزء بـ API مشروعك في src/services/aiAdapter.ts
+const response = await fetch('/api/chat', {
+  method: 'POST',
+  body: JSON.stringify({ messages: history, prompt: userPrompt }),
+  signal,
+});
+\`\`\``;
+
+  const words = demoResponse.split(' ');
+  let accumulated = '';
+
+  for (let i = 0; i < words.length; i++) {
+    if (signal.aborted) return;
+    accumulated += (i === 0 ? '' : ' ') + words[i];
+    handlers.onChunk(accumulated);
+
+    await new Promise<void>((resolve, reject) => {
+      const step = setTimeout(resolve, 32);
+      signal.addEventListener('abort', () => {
+        clearTimeout(step);
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    });
+  }
+
+  if (!signal.aborted) {
+    handlers.onComplete(accumulated);
+  }
+}
+
+=== FILE: src/styles/ahmedai.css
+:root {
+  --bg-primary: #090A0D;
+  --bg-surface: #111318;
+  --bg-elevated: #181B22;
+  --bg-user-bubble: #1C2029;
+  --border-subtle: #232733;
+  --border-strong: #343A4B;
+  --text-primary: #F3F5F8;
+  --text-secondary: #A3ABB9;
+  --text-muted: #6B7280;
+  --accent-primary: #E2E6EE;
+  --accent-contrast: #090A0D;
+  --accent-glow: rgba(226, 230, 238, 0.16);
+  --thinking-color: #CBD5E1;
+  --logo-primary: #F1F5F9;
+  --logo-secondary: #94A3B8;
+  --status-ready: #34D399;
+  --status-error: #F87171;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100dvh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.typ-monumental {
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+@keyframes strFocusBlurSharpen {
+  0% {
+    opacity: 0.22;
+    filter: blur(5px);
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0);
+  }
+}
+
+.str-focus-sharpen {
+  animation: strFocusBlurSharpen 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes liquidMorph {
+  0%, 100% {
+    border-radius: 58% 42% 63% 37% / 44% 56% 44% 56%;
+    transform: rotate(0deg) scale(1);
+  }
+  33% {
+    border-radius: 38% 62% 42% 58% / 60% 38% 62% 40%;
+    transform: rotate(120deg) scale(1.07);
+  }
+  66% {
+    border-radius: 52% 48% 35% 65% / 36% 64% 36% 64%;
+    transform: rotate(240deg) scale(0.95);
+  }
+}
+
+.thk-liquid-orb {
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, var(--thinking-color) 48%, transparent 100%);
+  box-shadow: 0 0 14px var(--accent-glow), inset 0 0 6px rgba(255, 255, 255, 0.55);
+  animation: liquidMorph 3.2s ease-in-out infinite;
+}
+@keyframes luminousBreathe {
+  0%, 100% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.thk-luminous-orb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, var(--thinking-color) 15%, transparent 72%);
+  box-shadow: 0 0 16px var(--thinking-color);
+  animation: luminousBreathe 1.8s ease-in-out infinite;
+}
+
+@keyframes spinClockwise {
+  to { transform: rotate(360deg); }
+}
+@keyframes spinCounter {
+  to { transform: rotate(-360deg); }
+}
+
+.thk-plasma-outer {
+  animation: spinClockwise 2.4s linear infinite;
+}
+.thk-plasma-inner {
+  animation: spinCounter 1.5s linear infinite;
+}
+
+@keyframes neuralPulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.thk-neural-dot-1 { animation: neuralPulse 1.4s ease-in-out infinite 0s; }
+.thk-neural-dot-2 { animation: neuralPulse 1.4s ease-in-out infinite 0.35s; }
+.thk-neural-dot-3 { animation: neuralPulse 1.4s ease-in-out infinite 0.7s; }
+.thk-neural-dot-4 { animation: neuralPulse 1.4s ease-in-out infinite 1.05s; }
+
+@keyframes fluidWaveBar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.45; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.thk-wave-bar-1 { animation: fluidWaveBar 1.1s ease-in-out infinite 0.0s; }
+.thk-wave-bar-2 { animation: fluidWaveBar 1.1s ease-in-out infinite 0.15s; }
+.thk-wave-bar-3 { animation: fluidWaveBar 1.1s ease-in-out infinite 0.30s; }
+.thk-wave-bar-4 { animation: fluidWaveBar 1.1s ease-in-out infinite 0.45s; }
+.thk-wave-bar-5 { animation: fluidWaveBar 1.1s ease-in-out infinite 0.60s; }
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ===== AhmedAI Studio: Hybrid Core, technical wordmark, glow reply ===== */
+.thk-hybrid{position:relative;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,var(--thinking-color) 0 22%,transparent 25%);animation:thk-hy-pulse 1.8s ease-in-out infinite}
+.thk-hybrid b{position:absolute;inset:3px;border-radius:50%;border:2px solid transparent;border-top-color:var(--thinking-color);border-right-color:var(--thinking-color);animation:thk-hy-spin 1s linear infinite}
+.thk-hybrid i{position:absolute;inset:0;animation:thk-hy-spin 2s linear infinite reverse}
+.thk-hybrid i:after{content:"";position:absolute;top:-1px;left:50%;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--logo-secondary)}
+@keyframes thk-hy-spin{to{transform:rotate(360deg)}}
+@keyframes thk-hy-pulse{50%{transform:scale(1.12);opacity:.85}}
+@media (prefers-reduced-motion:reduce){.thk-hybrid,.thk-hybrid b,.thk-hybrid i{animation-duration:6s}}
+.typ-tech{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;letter-spacing:.01em}
+.str-focus-sharpen{filter:none!important;opacity:1!important;animation:none!important;text-shadow:0 0 14px var(--thinking-color)}
+
+=== FILE: src/types/ahmedai.ts
+export type ThemeId =
+  | 'thm-01'
+  | 'thm-02'
+  | 'thm-03'
+  | 'thm-06'
+  | 'thm-08'
+  | 'thm-12';
+
+export type ThinkingEffectId =
+  | 'thk-02'
+  | 'thk-01'
+  | 'thk-03'
+  | 'thk-04'
+  | 'thk-05'
+  | 'thk-07'
+  | 'thk-10';
+
+export type TextDirection = 'rtl' | 'ltr';
+
+export interface ThemeConfig {
+  id: ThemeId;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  isLight?: boolean;
+  vars: {
+    '--bg-primary': string;
+    '--bg-surface': string;
+    '--bg-elevated': string;
+    '--bg-user-bubble': string;
+    '--border-subtle': string;
+    '--border-strong': string;
+    '--text-primary': string;
+    '--text-secondary': string;
+    '--text-muted': string;
+    '--accent-primary': string;
+    '--accent-contrast': string;
+    '--accent-glow': string;
+    '--thinking-color': string;
+    '--logo-primary': string;
+    '--logo-secondary': string;
+    '--status-ready': string;
+    '--status-error': string;
+  };
+}
+
+export interface ThinkingConfig {
+  id: ThinkingEffectId;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+  isStreaming?: boolean;
+  isError?: boolean;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: ChatMessage[];
+}
