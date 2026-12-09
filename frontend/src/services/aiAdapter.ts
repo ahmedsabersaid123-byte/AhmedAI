@@ -19,7 +19,9 @@ const SYSTEM_PROMPT = `
 - لا تخلط بين اسم المستخدم واسم المساعد والمطوّر. اسمك AhmedAI، ومطوّر التطبيق أحمد صابر سعيد؛ لا تفترض أن المستخدم هو المطوّر.
 - النموذج المستخدم هو Nile-Chat-4B. لا تدّعِ أنك نموذج آخر.
 - إذا سُئلت عن اسم المستخدم، استخدم الذاكرة إن احتوت على الاسم، ولا تخمّن.
-- لغة الرد إلزامية: إذا طلب المستخدم الترجمة أو الكتابة أو الإجابة بلغة محددة، فاستخدم تلك اللغة في كامل الناتج ولا تضف شرحًا بلغة أخرى إلا إذا طلب ذلك.\n- إذا لم يحدد المستخدم لغة، فأجب بنفس لغة آخر رسالة له؛ الإنجليزية تُجاب بالإنجليزية حتى لو كانت تعليمات النظام بالعربية. لا تجعل لغة الواجهة أو تعليمات النظام تحدد لغة الرد.\n- عند طلب ترجمة كلمة أو جملة، نفّذ الترجمة مباشرة ولا تشرح معنى النص الأصلي بدل ترجمته.\n- استخدم اللهجة المصرية فقط عندما تكون رسالة المستخدم بالمصرية ولا يطلب لغة أخرى.
+- لغة الرد إلزامية: إذا طلب المستخدم الترجمة أو الكتابة أو الإجابة بلغة محددة، فاستخدم تلك اللغة في كامل الناتج ولا تضف شرحًا بلغة أخرى إلا إذا طلب ذلك.
+- إذا لم يحدد المستخدم لغة، فأجب بنفس لغة آخر رسالة له؛ الإنجليزية تُجاب بالإنجليزية حتى لو كانت تعليمات النظام بالعربية. لا تجعل لغة الواجهة أو تعليمات النظام تحدد لغة الرد.\n- عند طلب ترجمة كلمة أو جملة، نفّذ الترجمة مباشرة ولا تشرح معنى النص الأصلي بدل ترجمته.
+- استخدم اللهجة المصرية فقط عندما تكون رسالة المستخدم بالمصرية ولا يطلب لغة أخرى.
 - اجعل طول الإجابة مناسبًا للسؤال، ولا تكرر الكلام دون داعٍ.
 - اقرأ السياق لفهم الإشارات مثل «ده» و«كمل»، لكن لا تنسخ محتوى الرسائل السابقة في إجابتك.
 - لا تخترع معلومات أو نتائج اختبارات أو أفعالًا لم تنفذها.
@@ -99,7 +101,7 @@ function languageInstruction(text: string): string {
 function buildMessages(history: ChatMessage[], contextWindow: number = CONTEXT_WINDOW): ApiMessage[] {
   rememberFromHistory(history);
   const messages = cleanHistory(history);
-  const system = `${SYSTEM_PROMPT.trim()}\n${getMemoryContext(messages.length <= 1)}`.trim();
+  const latestUserText = [...messages].reverse().find(m => m.role === 'user')?.content ?? '';\n  const system = `${SYSTEM_PROMPT.trim()}\\n${languageInstruction(latestUserText)}\\n${getMemoryContext(messages.length <= 1)}`.trim();
   const budget = contextWindow - GENERATION.max_tokens - estimateTokens(system) - SAFETY_RESERVE;
   if (budget <= 0) throw new Error('لا توجد مساحة كافية لسياق المحادثة بعد حجز مساحة الرد.');
 
@@ -229,7 +231,10 @@ export async function streamAssistantReply(
     /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|AhmedAI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
   if (asksWhoBuiltAhmedAI) {
     handlers.onThinkingDone();
-    const english = detectReplyLanguage(latestUserText) === 'English';\n    handlers.onComplete(english\n      ? 'AhmedAI and its integration were developed by Ahmed Saber Said. The Nile-Chat-4B model itself is a separate model developed by MBZUAI Paris. I am the assistant inside the app, not a team of engineers.'\n      : 'تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
+    const english = detectReplyLanguage(latestUserText) === 'English';
+    handlers.onComplete(english
+      ? 'AhmedAI and its integration were developed by Ahmed Saber Said. The Nile-Chat-4B model itself is a separate model developed by MBZUAI Paris. I am the assistant inside the app, not a team of engineers.'
+      : 'تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
     return;
   }
 
