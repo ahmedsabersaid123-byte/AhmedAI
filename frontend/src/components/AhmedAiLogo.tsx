@@ -29,7 +29,7 @@ export const AhmedAiLogo: FC<AhmedAiLogoProps> = ({
         <path d="M12 7l1.6 2.4L12 11.8 10.4 9.4z" fill="var(--text-primary)" stroke="none" />
       </svg>
       <span className="logo-word" style={{ fontSize, color: 'var(--text-primary)' }}>
-        Ahmed<span style={{ color: 'var(--logo-secondary)' }}>AI</span>
+        Pyramids<span style={{ color: 'var(--logo-secondary)' }}> AI</span>
         {showCursor && (
           <span className="blink" style={{ color: 'var(--logo-secondary)' }}>
             _
