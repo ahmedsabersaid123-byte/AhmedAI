@@ -469,6 +469,8 @@ export function App() {
           isGenerating={isGenerating}
           note={direction === 'rtl' ? 'قد يخطئ AhmedAI. تحقّق من المعلومات المهمة.' : 'AhmedAI can make mistakes. Verify important info.'}
           placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى AhmedAI...' : 'Message AhmedAI...'}
+          showStartupHint={!hasMessages}
+          hintKey={activeSession.id}
         />
       </div>
 
