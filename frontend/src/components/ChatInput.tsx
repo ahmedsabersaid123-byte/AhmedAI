@@ -30,6 +30,7 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [fileNote, setFileNote] = useState('');
   const [startupHintVisible, setStartupHintVisible] = useState(showStartupHint);
 
+  const startupHintTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -41,10 +42,17 @@ export const ChatInput: FC<ChatInputProps> = ({
   }, [value]);
 
   useEffect(() => {
+    if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
     setStartupHintVisible(showStartupHint);
     if (!showStartupHint) return;
-    const timeout = window.setTimeout(() => setStartupHintVisible(false), 3000);
-    return () => window.clearTimeout(timeout);
+    startupHintTimerRef.current = window.setTimeout(() => {
+      setStartupHintVisible(false);
+      startupHintTimerRef.current = null;
+    }, 3000);
+    return () => {
+      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
+      startupHintTimerRef.current = null;
+    };
   }, [showStartupHint, hintKey]);
 
   useEffect(() => {
@@ -64,6 +72,12 @@ export const ChatInput: FC<ChatInputProps> = ({
       setFileNote(`تم استيراد ${imported.name}، جاري تحميله...`);
       await AhmedLlama.loadModel({});
       setFileNote(`تم تحميل النموذج: ${imported.name}`);
+      setStartupHintVisible(true);
+      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
+      startupHintTimerRef.current = window.setTimeout(() => {
+        setStartupHintVisible(false);
+        startupHintTimerRef.current = null;
+      }, 3000);
     } catch (error) {
       const code = (error as { code?: string })?.code;
       if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
@@ -125,7 +139,7 @@ export const ChatInput: FC<ChatInputProps> = ({
           ref={textareaRef}
           rows={1}
           value={value}
-          onChange={(e) => { setValue(e.target.value); if (e.target.value) setStartupHintVisible(false); }}
+          onChange={(e) => { setValue(e.target.value); if (e.target.value) { setStartupHintVisible(false); if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current); startupHintTimerRef.current = null; } }}
           onKeyDown={handleKeyDown}
           enterKeyHint="enter"
           placeholder={placeholder}
