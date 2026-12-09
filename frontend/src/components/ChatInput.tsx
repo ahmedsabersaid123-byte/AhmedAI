@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FC, type KeyboardEvent } from 'react';
-import { ArrowUp, FileText, Image as ImageIcon, Mic, Plus, Square } from 'lucide-react';
+import { ArrowUp, BrainCircuit, FileText, Image as ImageIcon, Mic, Plus, Square } from 'lucide-react';
+import { AhmedLlama, isNativeApp } from '../services/nativeLlama';
 
 interface ChatInputProps {
   onSend: (text: string) => void;
@@ -53,6 +54,8 @@ export const ChatInput: FC<ChatInputProps> = ({
 }) => {
   const [value, setValue] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelBusy, setModelBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [micSupported] = useState(() => getSpeechCtor() !== null);
   const [fileNote, setFileNote] = useState('');
@@ -74,6 +77,26 @@ export const ChatInput: FC<ChatInputProps> = ({
       recRef.current?.stop();
     };
   }, []);
+
+  const handleChooseModel = async () => {
+    if (!isNativeApp() || modelBusy) return;
+    setModelBusy(true);
+    setModelMenuOpen(false);
+    setFileNote('اختار ملف النموذج بصيغة GGUF...');
+    try {
+      const picked = await AhmedLlama.pickModelFile();
+      const imported = await AhmedLlama.importModel({ uri: picked.uri });
+      setFileNote(`تم استيراد ${imported.name}، جاري تحميله...`);
+      await AhmedLlama.loadModel({});
+      setFileNote(`تم تحميل النموذج: ${imported.name}`);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
+      else setFileNote(`تعذر تغيير النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
+    } finally {
+      setModelBusy(false);
+    }
+  };
 
   const handleSubmit = () => {
     const trimmed = value.trim();
@@ -138,7 +161,7 @@ export const ChatInput: FC<ChatInputProps> = ({
 
   return (
     <div className="relative z-[1] shrink-0 px-3 sm:px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      {menuOpen && <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />}
+      {(menuOpen || modelMenuOpen) && <div className="fixed inset-0 z-10" onClick={() => { setMenuOpen(false); setModelMenuOpen(false); }} />}
 
       <div
         className="relative max-w-3xl mx-auto rounded-[26px] border"
@@ -168,6 +191,48 @@ export const ChatInput: FC<ChatInputProps> = ({
 
         <div className="flex items-center justify-between px-2.5 pb-2.5 pt-1">
           <div className="relative">
+            {isNativeApp() && (
+              <div className="relative me-1">
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); setModelMenuOpen((o) => !o); }}
+                  aria-label="اختيار أو تحميل نموذج"
+                  aria-expanded={modelMenuOpen}
+                  disabled={modelBusy}
+                  className={`${circle} border disabled:opacity-50`}
+                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+                >
+                  <BrainCircuit className="w-5 h-5" />
+                </button>
+                {modelMenuOpen && (
+                  <div
+                    className="absolute z-20 bottom-full mb-2 start-0 w-64 rounded-2xl border p-1.5 shadow-xl"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleChooseModel}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-start"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>اختيار نموذج من الملفات</span>
+                    </button>
+                    <a
+                      href="https://huggingface.co/tensorblock/MBZUAI-Paris_Nile-Chat-4B-GGUF/resolve/a4bd02f22502805c53b7ff5ba14dffbfb8f8b564/Nile-Chat-4B-Q4_K_M.gguf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setModelMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <BrainCircuit className="w-4 h-4" />
+                      <span>تحميل Nile-Chat-4B</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
