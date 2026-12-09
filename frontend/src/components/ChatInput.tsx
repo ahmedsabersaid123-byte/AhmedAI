@@ -142,6 +142,7 @@ export const ChatInput: FC<ChatInputProps> = ({
         startupHintTimerRef.current = null;
       }, 3000);
     } catch (error) {
+      modelLoadStartedRef.current = false;
       const code = (error as { code?: string })?.code;
       if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
       else setFileNote(`تعذر تحميل النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
