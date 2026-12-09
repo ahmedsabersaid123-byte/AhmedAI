@@ -124,7 +124,7 @@ function detectReplyLanguage(text: string): ReplyLanguage {
     ['Russian', /(?:بالروسي(?:ة)?|\b(?:in|into|to)\s+Russian\b)/iu],
     ['Chinese', /(?:بالصيني(?:ة)?|\b(?:in|into|to)\s+Chinese\b)/iu],
     ['Japanese', /(?:بالياباني(?:ة)?|\b(?:in|into|to)\s+Japanese\b)/iu],
-    ['Arabic', /(?:بالعربي(?:ة)?|باللغة\s*العربي(?:ة)?|\b(?:in|into|to)\s+Arabic\b)/iu],
+    ['Arabic', /(?:بالعربي(?:ة)?|للعربي(?:ة)?|إلى\s*العربي(?:ة)?|باللغة\s*العربي(?:ة)?|\b(?:in|into|to)\s+Arabic\b)/iu],
   ];
   for (const [language, pattern] of explicit) if (pattern.test(text)) return language;
   const arabicCount = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
