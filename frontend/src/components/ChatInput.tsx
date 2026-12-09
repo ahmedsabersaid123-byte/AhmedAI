@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FC, type KeyboardEvent } from 'react';
 import { ArrowUp, BrainCircuit, FileText, Image as ImageIcon, Mic, Plus, Square } from 'lucide-react';
 import { AhmedLlama, isNativeApp } from '../services/nativeLlama';
+import { AhmedVoice } from '../services/ahmedVoice';
 
 interface ChatInputProps {
-  onSend: (text: string) => void;
+  onSend: (text: string, fromVoice?: boolean) => void;
   onStop: () => void;
   isGenerating: boolean;
   placeholder?: string;
@@ -57,13 +58,15 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelBusy, setModelBusy] = useState(false);
   const [listening, setListening] = useState(false);
-  const [micSupported] = useState(() => getSpeechCtor() !== null);
+  const [micSupported] = useState(() => isNativeApp() || getSpeechCtor() !== null);
   const [fileNote, setFileNote] = useState('');
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const recRef = useRef<SpeechRec | null>(null);
   const baseRef = useRef('');
+  const voiceListenersRef = useRef<Array<{ remove: () => Promise<void> }>>([]);
+  const nativeVoiceRef = useRef(false);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -75,6 +78,8 @@ export const ChatInput: FC<ChatInputProps> = ({
   useEffect(() => {
     return () => {
       recRef.current?.stop();
+      void Promise.all(voiceListenersRef.current.map((h) => h.remove().catch(() => undefined)));
+      voiceListenersRef.current = [];
     };
   }, []);
 
@@ -113,13 +118,67 @@ export const ChatInput: FC<ChatInputProps> = ({
     }
   };
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
     if (listening) {
-      recRef.current?.stop();
+      if (nativeVoiceRef.current) {
+        try {
+          await AhmedVoice.stopListening();
+        } catch (error) {
+          setFileNote(error instanceof Error ? error.message : 'تعذر إيقاف التسجيل.');
+          setListening(false);
+        }
+      } else {
+        recRef.current?.stop();
+      }
       return;
     }
+
+    if (isNativeApp()) {
+      setFileNote('');
+      baseRef.current = value.trim();
+      try {
+        const resultHandle = await AhmedVoice.addListener('speechResult', (event) => {
+          const spoken = event.text.trim();
+          if (!spoken) return;
+          const combined = [baseRef.current, spoken].filter(Boolean).join(' ');
+          setValue(combined);
+          if (event.isFinal) {
+            nativeVoiceRef.current = false;
+            setListening(false);
+            onSend(combined, true);
+            setValue('');
+            void Promise.all(voiceListenersRef.current.map((h) => h.remove().catch(() => undefined)));
+            voiceListenersRef.current = [];
+          }
+        });
+        const errorHandle = await AhmedVoice.addListener('speechError', (event) => {
+          setFileNote(event.message);
+          nativeVoiceRef.current = false;
+          setListening(false);
+          void Promise.all(voiceListenersRef.current.map((h) => h.remove().catch(() => undefined)));
+          voiceListenersRef.current = [];
+        });
+        const statusHandle = await AhmedVoice.addListener('speechStatus', (event) => {
+          if (event.state === 'idle') setListening(false);
+        });
+        voiceListenersRef.current = [resultHandle, errorHandle, statusHandle];
+        await AhmedVoice.startListening();
+        nativeVoiceRef.current = true;
+        setListening(true);
+      } catch (error) {
+        setListening(false);
+        void Promise.all(voiceListenersRef.current.map((h) => h.remove().catch(() => undefined)));
+        voiceListenersRef.current = [];
+        setFileNote(error instanceof Error ? error.message : 'التعرف الصوتي المحلي غير متاح.');
+      }
+      return;
+    }
+
     const Ctor = getSpeechCtor();
-    if (!Ctor) return;
+    if (!Ctor) {
+      setFileNote('التعرف الصوتي غير متاح في هذا المتصفح.');
+      return;
+    }
     const rec = new Ctor();
     rec.lang = speechLang;
     rec.continuous = true;
@@ -131,10 +190,17 @@ export const ChatInput: FC<ChatInputProps> = ({
       setValue((baseRef.current ? baseRef.current + ' ' : '') + text);
     };
     rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      setFileNote('حصل خطأ في التعرف على الصوت.');
+    };
     recRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setFileNote('لم أستطع تشغيل الميكروفون. تحقق من إذن الميكروفون.');
+    }
   };
 
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
