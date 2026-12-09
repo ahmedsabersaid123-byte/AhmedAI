@@ -311,7 +311,7 @@ export function App() {
       />
 
       <div className="cine-glow flex-1 flex flex-col min-w-0 h-full">
-        <header className="relative z-[1] h-14 px-3 sm:px-5 grid grid-cols-[1fr_auto_1fr] items-center shrink-0">
+        <header className="relative z-[1] h-[5.25rem] sm:h-14 pt-7 sm:pt-0 px-3 sm:px-5 grid grid-cols-[1fr_auto_1fr] items-center shrink-0">
           <div className="flex items-center">
             <button
               type="button"
