@@ -19,7 +19,7 @@ const SYSTEM_PROMPT = `
 - لا تخلط بين اسم المستخدم واسم المساعد والمطوّر. اسمك AhmedAI، ومطوّر التطبيق أحمد صابر سعيد؛ لا تفترض أن المستخدم هو المطوّر.
 - النموذج المستخدم هو Nile-Chat-4B. لا تدّعِ أنك نموذج آخر.
 - إذا سُئلت عن اسم المستخدم، استخدم الذاكرة إن احتوت على الاسم، ولا تخمّن.
-- استخدم اللهجة المصرية عندما يكتب المستخدم بالمصرية، وإلا فاستخدم العربية الواضحة.
+- لغة الرد إلزامية: إذا طلب المستخدم الترجمة أو الكتابة أو الإجابة بلغة محددة، فاستخدم تلك اللغة في كامل الناتج ولا تضف شرحًا بلغة أخرى إلا إذا طلب ذلك.\n- إذا لم يحدد المستخدم لغة، فأجب بنفس لغة آخر رسالة له؛ الإنجليزية تُجاب بالإنجليزية حتى لو كانت تعليمات النظام بالعربية. لا تجعل لغة الواجهة أو تعليمات النظام تحدد لغة الرد.\n- عند طلب ترجمة كلمة أو جملة، نفّذ الترجمة مباشرة ولا تشرح معنى النص الأصلي بدل ترجمته.\n- استخدم اللهجة المصرية فقط عندما تكون رسالة المستخدم بالمصرية ولا يطلب لغة أخرى.
 - اجعل طول الإجابة مناسبًا للسؤال، ولا تكرر الكلام دون داعٍ.
 - اقرأ السياق لفهم الإشارات مثل «ده» و«كمل»، لكن لا تنسخ محتوى الرسائل السابقة في إجابتك.
 - لا تخترع معلومات أو نتائج اختبارات أو أفعالًا لم تنفذها.
@@ -67,6 +67,33 @@ function cleanHistory(history: ChatMessage[]): ApiMessage[] {
   }
   while (result.length && result[0].role !== 'user') result.shift();
   return result;
+}
+
+type ReplyLanguage = 'Arabic' | 'English' | 'French' | 'Spanish' | 'German' | 'Turkish' | 'Italian' | 'Russian' | 'Chinese' | 'Japanese';
+
+function detectReplyLanguage(text: string): ReplyLanguage {
+  const explicit: Array<[ReplyLanguage, RegExp]> = [
+    ['English', /(?:بال(?:لغة\s*)?إنجليزي(?:ة)?|للإنجليزي(?:ة)?|إلى\s*الإنجليزي(?:ة)?|انجليزي|الإنجليزي(?:ة)?|\b(?:in|into|to|write|answer)\s+(?:the\s+)?English\b)/iu],
+    ['French', /(?:بالفرنسي(?:ة)?|للفرنسي(?:ة)?|بالفرنساوي|\b(?:in|into|to)\s+French\b)/iu],
+    ['Spanish', /(?:بالإسباني(?:ة)?|بالاسباني(?:ة)?|\b(?:in|into|to)\s+Spanish\b)/iu],
+    ['German', /(?:بالألماني(?:ة)?|بالالماني(?:ة)?|\b(?:in|into|to)\s+German\b)/iu],
+    ['Turkish', /(?:بالتركي(?:ة)?|\b(?:in|into|to)\s+Turkish\b)/iu],
+    ['Italian', /(?:بالإيطالي(?:ة)?|بالايطالي(?:ة)?|\b(?:in|into|to)\s+Italian\b)/iu],
+    ['Russian', /(?:بالروسي(?:ة)?|\b(?:in|into|to)\s+Russian\b)/iu],
+    ['Chinese', /(?:بالصيني(?:ة)?|\b(?:in|into|to)\s+Chinese\b)/iu],
+    ['Japanese', /(?:بالياباني(?:ة)?|\b(?:in|into|to)\s+Japanese\b)/iu],
+    ['Arabic', /(?:بالعربي(?:ة)?|باللغة\s*العربي(?:ة)?|\b(?:in|into|to)\s+Arabic\b)/iu],
+  ];
+  for (const [language, pattern] of explicit) if (pattern.test(text)) return language;
+  const arabicCount = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const latinCount = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (latinCount > arabicCount) return 'English';
+  return 'Arabic';
+}
+
+function languageInstruction(text: string): string {
+  const language = detectReplyLanguage(text);
+  return `OUTPUT LANGUAGE: ${language}. This is a strict requirement. Write the entire answer in ${language}. Do not switch to Arabic merely because the system prompt is Arabic. If the user explicitly requests another language, that requested language overrides the language used in their message.`;
 }
 
 function buildMessages(history: ChatMessage[], contextWindow: number = CONTEXT_WINDOW): ApiMessage[] {
@@ -202,14 +229,14 @@ export async function streamAssistantReply(
     /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|AhmedAI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
   if (asksWhoBuiltAhmedAI) {
     handlers.onThinkingDone();
-    handlers.onComplete('تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
+    const english = detectReplyLanguage(latestUserText) === 'English';\n    handlers.onComplete(english\n      ? 'AhmedAI and its integration were developed by Ahmed Saber Said. The Nile-Chat-4B model itself is a separate model developed by MBZUAI Paris. I am the assistant inside the app, not a team of engineers.'\n      : 'تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
     return;
   }
 
   const rememberedName = getRememberedName();
   if (asksForName && rememberedName) {
     handlers.onThinkingDone();
-    handlers.onComplete(`اسمك ${rememberedName}.`);
+    handlers.onComplete(detectReplyLanguage(latestUserText) === 'English' ? `Your name is ${rememberedName}.` : `اسمك ${rememberedName}.`);
     return;
   }
 
