@@ -1,6 +1,6 @@
-import { useState, type FC } from 'react';
+import { useEffect, useState, type FC } from 'react';
 import { Check, Copy, RotateCw, Volume2, VolumeX } from 'lucide-react';
-import { AhmedVoice, } from '../services/ahmedVoice';
+import { AhmedVoice } from '../services/ahmedVoice';
 import { isNativeApp } from '../services/nativeLlama';
 
 interface MessageActionsProps {
@@ -12,6 +12,14 @@ export const MessageActions: FC<MessageActionsProps> = ({ content, onRetry }) =>
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+
+  useEffect(() => {
+    let handle: { remove: () => Promise<void> } | undefined;
+    void AhmedVoice.addListener('ttsStatus', (event) => {
+      setSpeaking(event.state === 'speaking');
+    }).then((listener) => { handle = listener; }).catch(() => undefined);
+    return () => { void handle?.remove().catch(() => undefined); };
+  }, []);
 
   const handleCopy = async () => {
     try {
