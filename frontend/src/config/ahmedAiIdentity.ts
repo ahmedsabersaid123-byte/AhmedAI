@@ -1,7 +1,7 @@
 import type { ThemeId, ThinkingEffectId } from '../types/ahmedai';
 
 export const IDENTITY_SPEC = {
-  name: 'AhmedAI',
+  name: 'Pyramids AI',
   defaultTheme: 'graphite' as ThemeId,
   defaultThinking: 'dots' as ThinkingEffectId,
 };
