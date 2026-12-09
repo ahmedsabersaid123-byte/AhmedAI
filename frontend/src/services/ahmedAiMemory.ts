@@ -43,7 +43,7 @@ function loadMemory(): MemoryData {
         ? data.facts.filter((x: unknown) => typeof x === 'string').slice(-30)
         : [],
       recentConversation: Array.isArray(data.recentConversation)
-        ? data.recentConversation.filter((x: unknown) => typeof x === 'string').slice(-8)
+        ? data.recentConversation.filter((x: unknown) => typeof x === 'string' && x.startsWith('المستخدم:')).slice(-8)
         : [],
     };
   } catch {
@@ -118,21 +118,16 @@ export function saveRecentConversation(
 ): void {
   const memory = loadMemory();
 
+  // Keep only user utterances. Old assistant replies can contaminate later chats on a small model.
   const recent = history
     .filter(m =>
-      (m.role === 'user' || m.role === 'assistant') &&
+      m.role === 'user' &&
       typeof m.content === 'string' &&
       m.content.trim()
     )
-    .slice(-7)
-    .map(m => {
-      const content = m.content.trim().slice(0, 350);
-      return `${m.role === 'user' ? 'المستخدم' : 'AhmedAI'}: ${content}`;
-    });
-
-  if (assistantReply.trim()) {
-    recent.push(`AhmedAI: ${assistantReply.trim().slice(0, 350)}`);
-  }
+    .slice(-8)
+    .map(m => `المستخدم: ${m.content.trim().slice(0, 350)}`);
+  void assistantReply;
 
   memory.recentConversation = recent.slice(-8);
   saveMemory(memory);
