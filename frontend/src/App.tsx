@@ -452,8 +452,8 @@ export function App() {
           onSend={handleSendMessage}
           onStop={handleStopGeneration}
           isGenerating={isGenerating}
-          note={direction === 'rtl' ? 'قد يخطئ AhmedAI. تحقّق من المعلومات المهمة.' : 'AhmedAI can make mistakes. Verify important info.'}
-          placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى AhmedAI...' : 'Message AhmedAI...'}
+          note={direction === 'rtl' ? 'قد يخطئ Pyramids AI. تحقّق من المعلومات المهمة.' : 'Pyramids AI can make mistakes. Verify important info.'}
+          placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى Pyramids AI...' : 'Message Pyramids AI...'}
           showStartupHint={!hasMessages}
           hintKey={activeSession.id}
         />
