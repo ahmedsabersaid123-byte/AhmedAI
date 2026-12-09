@@ -3,7 +3,7 @@ import type { ThemeId, ThinkingEffectId } from '../types/ahmedai';
 export const IDENTITY_SPEC = {
   name: 'AhmedAI',
   defaultTheme: 'graphite' as ThemeId,
-  defaultThinking: 'cursor' as ThinkingEffectId,
+  defaultThinking: 'dots' as ThinkingEffectId,
 };
 
 export interface ThemeDef {
