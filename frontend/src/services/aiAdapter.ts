@@ -270,7 +270,7 @@ export async function streamAssistantReply(
   // أسئلة هوية التطبيق لها إجابة ثابتة حتى لا يخترع النموذج قصة عامة.
   const asksWhoBuiltAhmedAI =
     /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|AhmedAI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
-  if (asksWhoBuiltAhmedAI) {
+  if (asksWhoBuiltAhmedAI && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
     const english = detectReplyLanguage(latestUserText) === 'English';
     handlers.onComplete(english
@@ -280,7 +280,7 @@ export async function streamAssistantReply(
   }
 
   const rememberedName = getRememberedName();
-  if (asksForName && rememberedName) {
+  if (asksForName && rememberedName && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
     handlers.onComplete(detectReplyLanguage(latestUserText) === 'English' ? `Your name is ${rememberedName}.` : `اسمك ${rememberedName}.`);
     return;
