@@ -197,6 +197,15 @@ export async function streamAssistantReply(
     /^(?:أنا|انا)\\s+(?:اسمي\\s+)?(?:إيه|ايه|اي)\\s*[؟?!.]*$/u.test(latestUserText) ||
     /^(?:تعرف|فاكر)\\s+(?:أنا\\s+)?اسمي/u.test(latestUserText.trim());
 
+  // أسئلة هوية التطبيق لها إجابة ثابتة حتى لا يخترع النموذج قصة عامة.
+  const asksWhoBuiltAhmedAI =
+    /مين\\s+(?:اللي|الي)\\s+(?:عملك|صنعك|طورك)|مين\\s+(?:عمل|صنع|طور)\\s+(?:التطبيق|AhmedAI)|(?:مين|من)\\s+(?:المطور|المبرمج)\\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
+  if (asksWhoBuiltAhmedAI) {
+    handlers.onThinkingDone();
+    handlers.onComplete('تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
+    return;
+  }
+
   const rememberedName = getRememberedName();
   if (asksForName && rememberedName) {
     handlers.onThinkingDone();
