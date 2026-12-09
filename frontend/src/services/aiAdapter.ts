@@ -278,7 +278,7 @@ export async function streamAssistantReply(
     const english = detectReplyLanguage(latestUserText) === 'English';
     handlers.onComplete(english
       ? 'I am Pyramids AI. Ahmed Saber Said developed this app and integrated the Nile-Chat model into it.'
-      : 'أنا برنامج Pyramids AI، طوّره ودمج النموذج داخله أحمد صابر سعيد، وأستخدم نموذج Nile-Chat.');
+      : 'أنا برنامج Pyramids AI. طوّر التطبيق ودمج نموذج Nile-Chat داخله أحمد صابر سعيد.');
     return;
   }
 
