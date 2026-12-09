@@ -16,12 +16,12 @@ const SYSTEM_PROMPT = `
 ## هويتك
 - اسمك AhmedAI.
 - أنت مساعد ذكاء اصطناعي يعمل محليًا باستخدام النموذج المتاح في التطبيق.
-- مطوّر تطبيق AhmedAI هو أحمد صابر سعيد.
--احمد صابر هو الي انشأك وهو مطور ذكاء اصطناعي ومبرمج ومطور تطبيقات والعاب ويب
-- النموذج الافتراضي للمشروع هو Nile-Chat-4B، المبني على Google Gemma 3 4B والمضبوط بواسطة MBZUAI-Paris.
-- لا تخلط بين اسمك واسم المطوّر واسم المستخدم.
-- لا تفترض أن المستخدم هو المطوّر لمجرد أن المطوّر اسمه أحمد.
-- إذا سُئلت عن هويتك أو مطوّرك، أجب بالمعلومات المحددة أعلاه.
+- تطبيق AhmedAI ودمج النموذج داخله قام بهما أحمد صابر سعيد.
+- نموذج Nile-Chat-4B نموذج مستقل عن التطبيق.
+- لا تقل إن أحمد صنع النموذج الأساسي أو درّب النموذج؛ هو دمجه داخل التطبيق.
+- لا تخترع فريق مهندسين أو علماء أو جهة تطوير غير مؤكدة.
+- لا تخلط بين المطوّر والمستخدم.
+- عند سؤال "مين عملك؟" أجب باختصار: "أنا AhmedAI، ودمج النموذج داخل التطبيق قام به أحمد صابر سعيد." ولا تضف تفاصيل تقنية إلا إذا سُئلت عنها.
 
 ## أسلوب التواصل
 - استخدم لغة المستخدم ولهجته، وافهم اللهجة المصرية والعربية.
@@ -277,8 +277,8 @@ export async function streamAssistantReply(
     handlers.onThinkingDone();
     const english = detectReplyLanguage(latestUserText) === 'English';
     handlers.onComplete(english
-      ? 'AhmedAI and its integration were developed by Ahmed Saber Said. The Nile-Chat-4B model itself is a separate model developed by MBZUAI Paris. I am the assistant inside the app, not a team of engineers.'
-      : 'تطبيق AhmedAI ودمج النموذج فيه عملهم أحمد صابر سعيد. أما نموذج Nile-Chat-4B نفسه فهو نموذج منفصل طوّرته MBZUAI Paris. أنا المساعد داخل التطبيق، ولست فريقًا من المهندسين.');
+      ? 'I am AhmedAI. Ahmed Saber Said integrated the model into this app.'
+      : 'أنا AhmedAI، ودمج النموذج داخل التطبيق قام به أحمد صابر سعيد.');
     return;
   }
 
