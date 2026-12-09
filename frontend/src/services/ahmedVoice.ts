@@ -25,6 +25,10 @@ export interface AhmedVoicePlugin {
     eventName: 'speechStatus',
     listener: (event: { state: 'listening' | 'processing' | 'idle' }) => void
   ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'ttsStatus',
+    listener: (event: { state: 'speaking' | 'idle' }) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 export const AhmedVoice = registerPlugin<AhmedVoicePlugin>('AhmedVoice');
