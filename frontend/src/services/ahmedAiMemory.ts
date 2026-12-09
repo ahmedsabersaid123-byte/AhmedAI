@@ -94,7 +94,7 @@ export function rememberFromHistory(
 
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
-        const fact = match[1].split(/\\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)(?:\\s|$)/u)[0].trim();
+        const fact = match[1].split(/\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)(?:\s|$)/u)[0].trim();
         const entry = `اهتمام أو تفضيل: ${fact}`;
 
         if (fact.length >= 2 && !memory.facts.includes(entry)) {
