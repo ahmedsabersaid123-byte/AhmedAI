@@ -18,7 +18,6 @@ import { ChatInput } from './components/ChatInput';
 import { MessageActions } from './components/MessageActions';
 import { streamAssistantReply } from './services/aiAdapter';
 import { AhmedLlama, isNativeApp } from './services/nativeLlama';
-import { AhmedVoice } from './services/ahmedVoice';
 
 const STORAGE_KEYS = {
   theme: 'ahmedai_theme_id',
@@ -203,7 +202,7 @@ export function App() {
     });
   };
 
-  const startReply = async (sessionId: string, history: ChatMessage[], prompt: string, speakResponse = false) => {
+  const startReply = async (sessionId: string, history: ChatMessage[], prompt: string) => {
     const assistantMsgId = `msg_${Date.now()}_a`;
     const placeholder: ChatMessage = {
       id: assistantMsgId,
@@ -254,11 +253,6 @@ export function App() {
         onComplete: (finalText) => {
           finishGeneration();
           patch((m) => ({ ...m, content: finalText, isStreaming: false }));
-          if (speakResponse && isNativeApp()) {
-            void AhmedVoice.speak({ text: finalText }).catch((error) => {
-              console.warn('AhmedAI offline Arabic TTS unavailable:', error);
-            });
-          }
         },
         onError: (errMsg) => {
           finishGeneration();
@@ -270,7 +264,7 @@ export function App() {
     }
   };
 
-  const handleSendMessage = async (text: string, fromVoice = false) => {
+  const handleSendMessage = async (text: string) => {
     if (isGenerating) return;
 
     const userMsg: ChatMessage = {
@@ -292,7 +286,7 @@ export function App() {
       )
     );
 
-    await startReply(activeSession.id, history, text, fromVoice);
+    await startReply(activeSession.id, history, text);
   };
 
   const handleRegenerate = async () => {
@@ -473,7 +467,6 @@ export function App() {
           onSend={handleSendMessage}
           onStop={handleStopGeneration}
           isGenerating={isGenerating}
-          speechLang={direction === 'rtl' ? 'ar-EG' : 'en-US'}
           note={direction === 'rtl' ? 'قد يخطئ AhmedAI. تحقّق من المعلومات المهمة.' : 'AhmedAI can make mistakes. Verify important info.'}
           placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى AhmedAI...' : 'Message AhmedAI...'}
         />
