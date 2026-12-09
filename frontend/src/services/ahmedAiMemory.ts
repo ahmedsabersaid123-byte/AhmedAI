@@ -71,21 +71,19 @@ export function rememberFromHistory(
     const text = (message.content || '').trim();
     if (!text || text.length > 1000) continue;
 
-    const namePatterns = [
-      /(?:أنا|انا)\s+اسمي\s+([ء-ي]{2,25})/u,
-      /اسمي\s+([ء-ي]{2,25})/u,
-      /(?:أنا|انا)\s+([ء-ي]{2,25})\s+(?:وبحب|وأحب|وبفضل)/u,
-    ];
-
-    for (const pattern of namePatterns) {
-      const match = text.match(pattern);
-      if (match?.[1]) {
-        const name = match[1].trim();
-        if (memory.name !== name) {
-          memory.name = name;
-          changed = true;
+    // تجاهل سؤال «أنا اسمي إيه؟» حتى لا تُحفظ «إيه/أي» كاسم.
+    const asksForOwnName = /(?:اسمي|اسمى)\\s*(?:إيه|ايه|اي)(?:\\s*[؟?!.]*)?$/u.test(text);
+    if (!asksForOwnName) {
+      const nameMatch = text.match(/(?:أنا|انا)\\s+اسمي\\s+([ء-ي]{2,25})(?=\\s*(?:[،,.!؟]|$)|\\s+(?:وبحب|وأحب|وبفضل|ومهتم))/u)
+        ?? text.match(/(?:^|[،.!؟]\\s*)اسمي\\s+([ء-ي]{2,25})(?=\\s*(?:[،,.!؟]|$))/u);
+      if (nameMatch?.[1]) {
+        const name = nameMatch[1].trim();
+        if (!['اي', 'أي', 'إيه', 'ايه', 'مين', 'ماذا', 'ما'].includes(name)) {
+          if (memory.name !== name) {
+            memory.name = name;
+            changed = true;
+          }
         }
-        break;
       }
     }
 
@@ -96,7 +94,7 @@ export function rememberFromHistory(
 
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
-        const fact = match[1].trim();
+        const fact = match[1].split(/\\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)\\b/u)[0].trim();
         const entry = `اهتمام أو تفضيل: ${fact}`;
 
         if (fact.length >= 2 && !memory.facts.includes(entry)) {
@@ -134,7 +132,9 @@ export function saveRecentConversation(
 }
 
 export function getRememberedName(): string | null {
-  return loadMemory().name;
+  const name = loadMemory().name;
+  if (!name || ['اي', 'أي', 'إيه', 'ايه', 'مين', 'ماذا', 'ما'].includes(name.trim())) return null;
+  return name;
 }
 
 export function getMemoryContext(includeRecentConversation = false): string {
