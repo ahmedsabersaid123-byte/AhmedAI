@@ -17,7 +17,6 @@ import { Sidebar } from './components/Sidebar';
 import { ChatInput } from './components/ChatInput';
 import { MessageActions } from './components/MessageActions';
 import { streamAssistantReply } from './services/aiAdapter';
-import { AhmedLlama, isNativeApp } from './services/nativeLlama';
 
 const STORAGE_KEYS = {
   theme: 'ahmedai_theme_id',
@@ -93,20 +92,6 @@ export function App() {
   const scrollRef = useRef<HTMLElement | null>(null);
   const stickRef = useRef(true);
   const [showJump, setShowJump] = useState(false);
-
-  // Load an already-imported model while the user is opening the app,
-  // so the first message does not pay the full model-loading cost.
-  useEffect(() => {
-    if (!isNativeApp()) return;
-    void (async () => {
-      try {
-        const status = await AhmedLlama.getStatus();
-        if (status.modelInstalled && !status.loaded) await AhmedLlama.loadModel({});
-      } catch {
-        // Model loading errors are shown when the user next sends a message.
-      }
-    })();
-  }, []);
 
   const activeTheme = useMemo(
     () => THEMES.find((t) => t.id === themeId) || THEMES[0],
