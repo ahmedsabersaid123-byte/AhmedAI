@@ -50,7 +50,8 @@ export const ChatInput: FC<ChatInputProps> = ({
           modelLoadStartedRef.current = false;
           return;
         }
-        if (status.modelInstalled && !status.busy && !modelBusy && !modelLoadStartedRef.current) {
+        if (!status.modelInstalled) return;
+        if (!status.busy && !modelBusy && !modelLoadStartedRef.current) {
           modelLoadStartedRef.current = true;
           try {
             await AhmedLlama.loadModel({});
