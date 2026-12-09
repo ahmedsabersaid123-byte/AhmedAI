@@ -72,10 +72,10 @@ export function rememberFromHistory(
     if (!text || text.length > 1000) continue;
 
     // تجاهل سؤال «أنا اسمي إيه؟» حتى لا تُحفظ «إيه/أي» كاسم.
-    const asksForOwnName = /(?:اسمي|اسمى)\\s*(?:إيه|ايه|اي)(?:\\s*[؟?!.]*)?$/u.test(text);
+    const asksForOwnName = /(?:اسمي|اسمى)\s*(?:إيه|ايه|اي)(?:\s*[؟?!.]*)?$/u.test(text);
     if (!asksForOwnName) {
-      const nameMatch = text.match(/(?:أنا|انا)\\s+اسمي\\s+([ء-ي]{2,25})(?=\\s*(?:[،,.!؟]|$)|\\s+(?:وبحب|وأحب|وبفضل|ومهتم))/u)
-        ?? text.match(/(?:^|[،.!؟]\\s*)اسمي\\s+([ء-ي]{2,25})(?=\\s*(?:[،,.!؟]|$))/u);
+      const nameMatch = text.match(/(?:أنا|انا)\s+اسمي\s+([ء-ي]{2,25})(?=\s*(?:[،,.!؟]|$)|\s+(?:وبحب|وأحب|وبفضل|ومهتم))/u)
+        ?? text.match(/(?:^|[،.!؟]\s*)اسمي\s+([ء-ي]{2,25})(?=\s*(?:[،,.!؟]|$))/u);
       if (nameMatch?.[1]) {
         const name = nameMatch[1].trim();
         if (!['اي', 'أي', 'إيه', 'ايه', 'مين', 'ماذا', 'ما'].includes(name)) {
@@ -94,7 +94,7 @@ export function rememberFromHistory(
 
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
-        const fact = match[1].split(/\\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)\\b/u)[0].trim();
+        const fact = match[1].split(/\\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)(?:\\s|$)/u)[0].trim();
         const entry = `اهتمام أو تفضيل: ${fact}`;
 
         if (fact.length >= 2 && !memory.facts.includes(entry)) {
@@ -141,8 +141,9 @@ export function getMemoryContext(includeRecentConversation = false): string {
   const memory = loadMemory();
   const sections: string[] = [];
 
-  if (memory.name) {
-    sections.push(`اسم المستخدم الذي ذكره بنفسه هو: ${memory.name}.`);
+  const rememberedName = getRememberedName();
+  if (rememberedName) {
+    sections.push(`اسم المستخدم الذي ذكره بنفسه هو: ${rememberedName}.`);
   }
 
   if (memory.facts.length) {
