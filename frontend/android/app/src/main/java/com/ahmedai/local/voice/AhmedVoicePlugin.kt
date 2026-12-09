@@ -181,6 +181,18 @@ class AhmedVoicePlugin : Plugin(), RecognitionListener, TextToSpeech.OnInitListe
             .filter { it.locale.language == "ar" && !it.isNetworkConnectionRequired }
             .sortedBy { if (it.locale.country.equals("EG", true)) 0 else 1 }
             .firstOrNull()
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                notifyListeners("ttsStatus", JSObject().put("state", "speaking"))
+            }
+            override fun onDone(utteranceId: String?) {
+                notifyListeners("ttsStatus", JSObject().put("state", "idle"))
+            }
+            @Deprecated("Deprecated in Android")
+            override fun onError(utteranceId: String?) {
+                notifyListeners("ttsStatus", JSObject().put("state", "idle"))
+            }
+        })
         ttsReady = true
     }
 
