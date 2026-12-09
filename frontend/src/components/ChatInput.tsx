@@ -1,45 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FC, type KeyboardEvent } from 'react';
-import { ArrowUp, FileText, Image as ImageIcon, Mic, Plus, Square } from 'lucide-react';
+import { ArrowUp, BrainCircuit, FileText, Image as ImageIcon, Plus, Square } from 'lucide-react';
+import { AhmedLlama, isNativeApp } from '../services/nativeLlama';
 
 interface ChatInputProps {
   onSend: (text: string) => void;
   onStop: () => void;
   isGenerating: boolean;
   placeholder?: string;
-  speechLang?: string;
   note?: string;
+  showStartupHint?: boolean;
+  hintKey?: string;
 }
-
-interface SpeechAlt {
-  transcript: string;
-}
-interface SpeechRes {
-  0: SpeechAlt;
-  length: number;
-  isFinal: boolean;
-}
-interface SpeechEv {
-  results: ArrayLike<SpeechRes>;
-}
-interface SpeechRec {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((e: SpeechEv) => void) | null;
-  onend: (() => void) | null;
-  onerror: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-type SpeechRecCtor = new () => SpeechRec;
-
-const getSpeechCtor = (): SpeechRecCtor | null => {
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecCtor;
-    webkitSpeechRecognition?: SpeechRecCtor;
-  };
-  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
-};
 
 const MAX_FILE_BYTES = 100 * 1024;
 
@@ -48,19 +19,57 @@ export const ChatInput: FC<ChatInputProps> = ({
   onStop,
   isGenerating,
   placeholder = 'اكتب رسالتك هنا...',
-  speechLang = 'ar-EG',
   note,
+  showStartupHint = false,
+  hintKey = '',
 }) => {
   const [value, setValue] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [micSupported] = useState(() => getSpeechCtor() !== null);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelBusy, setModelBusy] = useState(false);
+  const [modelReady, setModelReady] = useState(!isNativeApp());
+  const modelLoadStartedRef = useRef(false);
   const [fileNote, setFileNote] = useState('');
+  const [startupHintVisible, setStartupHintVisible] = useState(showStartupHint);
 
+  const startupHintTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const recRef = useRef<SpeechRec | null>(null);
-  const baseRef = useRef('');
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let active = true;
+    let timer: number | undefined;
+
+    const refreshModelStatus = async () => {
+      try {
+        const status = await AhmedLlama.getStatus();
+        if (!active) return;
+        setModelReady(status.loaded);
+        if (status.loaded) {
+          modelLoadStartedRef.current = false;
+          return;
+        }
+        if (status.modelInstalled && !status.busy && !modelBusy && !modelLoadStartedRef.current) {
+          modelLoadStartedRef.current = true;
+          try {
+            await AhmedLlama.loadModel({});
+          } catch {
+            modelLoadStartedRef.current = false;
+          }
+        }
+      } catch {
+        if (active) setModelReady(false);
+      }
+      if (active) timer = window.setTimeout(refreshModelStatus, 1200);
+    };
+
+    void refreshModelStatus();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [modelBusy]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -70,15 +79,83 @@ export const ChatInput: FC<ChatInputProps> = ({
   }, [value]);
 
   useEffect(() => {
+    if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
+    setStartupHintVisible(showStartupHint);
+    if (!showStartupHint) return;
+    startupHintTimerRef.current = window.setTimeout(() => {
+      setStartupHintVisible(false);
+      startupHintTimerRef.current = null;
+    }, 3000);
     return () => {
-      recRef.current?.stop();
+      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
+      startupHintTimerRef.current = null;
     };
-  }, []);
+  }, [showStartupHint, hintKey]);
+
+  useEffect(() => {
+    if (!fileNote) return;
+    const timeout = window.setTimeout(() => setFileNote(''), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [fileNote]);
+
+  const handleChooseModel = async () => {
+    if (!isNativeApp() || modelBusy) return;
+    setModelBusy(true);
+    setModelMenuOpen(false);
+    try {
+      const status = await AhmedLlama.getStatus();
+      if (status.loaded) {
+        setModelReady(true);
+        setFileNote('النموذج محمّل بالفعل وجاهز للاستخدام.');
+        return;
+      }
+      if (status.modelInstalled) {
+        setFileNote(status.busy ? 'النموذج قيد التحميل بالفعل...' : 'جاري تحميل النموذج الموجود...');
+        if (!status.busy) {
+          modelLoadStartedRef.current = true;
+          await AhmedLlama.loadModel({});
+          setModelReady(true);
+          setFileNote('النموذج جاهز للاستخدام.');
+        }
+        return;
+      }
+
+      setFileNote('اختار ملف النموذج بصيغة GGUF...');
+      const picked = await AhmedLlama.pickModelFile();
+      const latestStatus = await AhmedLlama.getStatus();
+      if (latestStatus.modelInstalled || latestStatus.loaded) {
+        setModelReady(latestStatus.loaded);
+        setFileNote('النموذج موجود بالفعل؛ لم يتم استيراده مرة ثانية.');
+        return;
+      }
+      const imported = await AhmedLlama.importModel({ uri: picked.uri });
+      setFileNote(`تم استيراد ${imported.name}، جاري تحميله...`);
+      modelLoadStartedRef.current = true;
+      await AhmedLlama.loadModel({});
+      setModelReady(true);
+      setFileNote('النموذج جاهز للاستخدام.');
+      setStartupHintVisible(true);
+      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
+      startupHintTimerRef.current = window.setTimeout(() => {
+        setStartupHintVisible(false);
+        startupHintTimerRef.current = null;
+      }, 3000);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
+      else setFileNote(`تعذر تحميل النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
+      try {
+        const status = await AhmedLlama.getStatus();
+        setModelReady(status.loaded);
+      } catch { setModelReady(false); }
+    } finally {
+      setModelBusy(false);
+    }
+  };
 
   const handleSubmit = () => {
     const trimmed = value.trim();
     if (!trimmed || isGenerating) return;
-    recRef.current?.stop();
     onSend(trimmed);
     setValue('');
   };
@@ -88,30 +165,6 @@ export const ChatInput: FC<ChatInputProps> = ({
       e.preventDefault();
       handleSubmit();
     }
-  };
-
-  const toggleMic = () => {
-    if (listening) {
-      recRef.current?.stop();
-      return;
-    }
-    const Ctor = getSpeechCtor();
-    if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = speechLang;
-    rec.continuous = true;
-    rec.interimResults = true;
-    baseRef.current = value;
-    rec.onresult = (e) => {
-      let text = '';
-      for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-      setValue((baseRef.current ? baseRef.current + ' ' : '') + text);
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    recRef.current = rec;
-    rec.start();
-    setListening(true);
   };
 
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -133,12 +186,12 @@ export const ChatInput: FC<ChatInputProps> = ({
     reader.readAsText(file);
   };
 
-  const canSend = value.trim().length > 0;
+  const canSend = value.trim().length > 0 && modelReady && !modelBusy;
   const circle = 'w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95';
 
   return (
     <div className="relative z-[1] shrink-0 px-3 sm:px-4 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      {menuOpen && <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />}
+      {(menuOpen || modelMenuOpen) && <div className="fixed inset-0 z-10" onClick={() => { setMenuOpen(false); setModelMenuOpen(false); }} />}
 
       <div
         className="relative max-w-3xl mx-auto rounded-[26px] border"
@@ -152,7 +205,7 @@ export const ChatInput: FC<ChatInputProps> = ({
           ref={textareaRef}
           rows={1}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => { setValue(e.target.value); if (e.target.value) { setStartupHintVisible(false); if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current); startupHintTimerRef.current = null; } }}
           onKeyDown={handleKeyDown}
           enterKeyHint="enter"
           placeholder={placeholder}
@@ -160,14 +213,62 @@ export const ChatInput: FC<ChatInputProps> = ({
           style={{ color: 'var(--text-primary)' }}
         />
 
+        {startupHintVisible && (
+          <p className="px-4 pb-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            أول رد بعد تحميل النموذج أو بداية محادثة جديدة ممكن ياخد وقت أطول. وقد يبطؤ الرد لو الجهاز ضعيف أو سخن؛ سيب له مساحة يبرد.
+          </p>
+        )}
+
         {fileNote && (
-          <p className="px-4 text-xs" style={{ color: 'var(--status-error)' }}>
+          <p className="px-4 text-xs" style={{ color: fileNote.startsWith('تعذر') || fileNote.startsWith('الملف أكبر') ? 'var(--status-error)' : 'var(--text-secondary)' }}>
             {fileNote}
           </p>
         )}
 
         <div className="flex items-center justify-between px-2.5 pb-2.5 pt-1">
           <div className="relative">
+            {isNativeApp() && (
+              <div className="relative me-1">
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); setModelMenuOpen((o) => !o); }}
+                  aria-label="اختيار أو تحميل نموذج"
+                  aria-expanded={modelMenuOpen}
+                  disabled={modelBusy}
+                  className={`${circle} border disabled:opacity-50`}
+                  style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+                >
+                  <BrainCircuit className="w-5 h-5" />
+                </button>
+                {modelMenuOpen && (
+                  <div
+                    className="absolute z-20 bottom-full mb-2 start-0 w-64 rounded-2xl border p-1.5 shadow-xl"
+                    style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleChooseModel}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-start"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>اختيار نموذج من الملفات</span>
+                    </button>
+                    <a
+                      href="https://huggingface.co/tensorblock/MBZUAI-Paris_Nile-Chat-4B-GGUF/resolve/a4bd02f22502805c53b7ff5ba14dffbfb8f8b564/Nile-Chat-4B-Q4_K_M.gguf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setModelMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <BrainCircuit className="w-4 h-4" />
+                      <span>تحميل Nile-Chat-4B</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
@@ -214,22 +315,6 @@ export const ChatInput: FC<ChatInputProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {micSupported && (
-              <button
-                type="button"
-                onClick={toggleMic}
-                aria-label={listening ? 'إيقاف التسجيل' : 'التحدث'}
-                aria-pressed={listening}
-                className={`${circle} ${listening ? 'mic-live' : ''}`}
-                style={{
-                  backgroundColor: listening ? 'var(--accent-primary)' : 'transparent',
-                  color: listening ? 'var(--accent-contrast)' : 'var(--text-secondary)',
-                }}
-              >
-                <Mic className="w-5 h-5" />
-              </button>
-            )}
-
             {isGenerating ? (
               <button
                 type="button"

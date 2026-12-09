@@ -43,7 +43,7 @@ function loadMemory(): MemoryData {
         ? data.facts.filter((x: unknown) => typeof x === 'string').slice(-30)
         : [],
       recentConversation: Array.isArray(data.recentConversation)
-        ? data.recentConversation.filter((x: unknown) => typeof x === 'string').slice(-8)
+        ? data.recentConversation.filter((x: unknown) => typeof x === 'string' && x.startsWith('المستخدم:')).slice(-8)
         : [],
     };
   } catch {
@@ -71,21 +71,19 @@ export function rememberFromHistory(
     const text = (message.content || '').trim();
     if (!text || text.length > 1000) continue;
 
-    const namePatterns = [
-      /(?:أنا|انا)\s+اسمي\s+([ء-ي]{2,25})/u,
-      /اسمي\s+([ء-ي]{2,25})/u,
-      /(?:أنا|انا)\s+([ء-ي]{2,25})\s+(?:وبحب|وأحب|وبفضل)/u,
-    ];
-
-    for (const pattern of namePatterns) {
-      const match = text.match(pattern);
-      if (match?.[1]) {
-        const name = match[1].trim();
-        if (memory.name !== name) {
-          memory.name = name;
-          changed = true;
+    // تجاهل سؤال «أنا اسمي إيه؟» حتى لا تُحفظ «إيه/أي» كاسم.
+    const asksForOwnName = /(?:اسمي|اسمى)\s*(?:إيه|ايه|اي)(?:\s*[؟?!.]*)?$/u.test(text);
+    if (!asksForOwnName) {
+      const nameMatch = text.match(/(?:أنا|انا)\s+اسمي\s+([ء-ي]{2,25})(?=\s*(?:[،,.!؟]|$)|\s+(?:وبحب|وأحب|وبفضل|ومهتم))/u)
+        ?? text.match(/(?:^|[،.!؟]\s*)اسمي\s+([ء-ي]{2,25})(?=\s*(?:[،,.!؟]|$))/u);
+      if (nameMatch?.[1]) {
+        const name = nameMatch[1].trim();
+        if (!['اي', 'أي', 'إيه', 'ايه', 'مين', 'ماذا', 'ما'].includes(name)) {
+          if (memory.name !== name) {
+            memory.name = name;
+            changed = true;
+          }
         }
-        break;
       }
     }
 
@@ -96,7 +94,7 @@ export function rememberFromHistory(
 
     for (const pattern of patterns) {
       for (const match of text.matchAll(pattern)) {
-        const fact = match[1].trim();
+        const fact = match[1].split(/\s+(?:وبعدها|وبعدين|وبسأل|بسأل|وبس|ثم|بعد كده|وأنا|وانا|انا)(?:\s|$)/u)[0].trim();
         const entry = `اهتمام أو تفضيل: ${fact}`;
 
         if (fact.length >= 2 && !memory.facts.includes(entry)) {
@@ -118,36 +116,34 @@ export function saveRecentConversation(
 ): void {
   const memory = loadMemory();
 
+  // Keep only user utterances. Old assistant replies can contaminate later chats on a small model.
   const recent = history
     .filter(m =>
-      (m.role === 'user' || m.role === 'assistant') &&
+      m.role === 'user' &&
       typeof m.content === 'string' &&
       m.content.trim()
     )
-    .slice(-7)
-    .map(m => {
-      const content = m.content.trim().slice(0, 350);
-      return `${m.role === 'user' ? 'المستخدم' : 'AhmedAI'}: ${content}`;
-    });
-
-  if (assistantReply.trim()) {
-    recent.push(`AhmedAI: ${assistantReply.trim().slice(0, 350)}`);
-  }
+    .slice(-8)
+    .map(m => `المستخدم: ${m.content.trim().slice(0, 350)}`);
+  void assistantReply;
 
   memory.recentConversation = recent.slice(-8);
   saveMemory(memory);
 }
 
 export function getRememberedName(): string | null {
-  return loadMemory().name;
+  const name = loadMemory().name;
+  if (!name || ['اي', 'أي', 'إيه', 'ايه', 'مين', 'ماذا', 'ما'].includes(name.trim())) return null;
+  return name;
 }
 
 export function getMemoryContext(includeRecentConversation = false): string {
   const memory = loadMemory();
   const sections: string[] = [];
 
-  if (memory.name) {
-    sections.push(`اسم المستخدم الذي ذكره بنفسه هو: ${memory.name}.`);
+  const rememberedName = getRememberedName();
+  if (rememberedName) {
+    sections.push(`اسم المستخدم الذي ذكره بنفسه هو: ${rememberedName}.`);
   }
 
   if (memory.facts.length) {

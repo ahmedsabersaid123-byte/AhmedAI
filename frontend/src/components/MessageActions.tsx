@@ -13,7 +13,7 @@ export const MessageActions: FC<MessageActionsProps> = ({ content, onRetry }) =>
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      window.setTimeout(() => setCopied(false), 1500);
     } catch {
       // clipboard may be blocked on some webviews
     }
