@@ -272,7 +272,7 @@ export async function streamAssistantReply(
   const supportsDirectArabicEnglish = replyLanguage === 'Arabic' || replyLanguage === 'English';
 
   const asksWhoBuiltPyramidsAI =
-    /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|Pyramids\s*AI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?|who\s+(?:made|created|developed)\s+(?:you|Pyramids\s*AI)|what\s+model\s+do\s+you\s+use|ايه\s+النموذج\s+اللي\s+بتستخدمه|بتستخدم\s+نموذج\s+ايه/iu.test(latestUserText);
+    /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|البرنامج|Pyramids\s*AI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?|who\s+(?:made|created|developed)\s+(?:you|Pyramids\s*AI)|what\s+model\s+do\s+you\s+use|ايه\s+النموذج\s+اللي\s+بتستخدمه|بتستخدم\s+نموذج\s+ايه/iu.test(latestUserText);
   if (asksWhoBuiltPyramidsAI && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
     const english = detectReplyLanguage(latestUserText) === 'English';
