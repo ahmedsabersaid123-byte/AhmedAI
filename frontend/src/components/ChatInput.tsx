@@ -8,6 +8,8 @@ interface ChatInputProps {
   isGenerating: boolean;
   placeholder?: string;
   note?: string;
+  showStartupHint?: boolean;
+  hintKey?: string;
 }
 
 const MAX_FILE_BYTES = 100 * 1024;
@@ -18,12 +20,15 @@ export const ChatInput: FC<ChatInputProps> = ({
   isGenerating,
   placeholder = 'اكتب رسالتك هنا...',
   note,
+  showStartupHint = false,
+  hintKey = '',
 }) => {
   const [value, setValue] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelBusy, setModelBusy] = useState(false);
   const [fileNote, setFileNote] = useState('');
+  const [startupHintVisible, setStartupHintVisible] = useState(showStartupHint);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -34,6 +39,13 @@ export const ChatInput: FC<ChatInputProps> = ({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [value]);
+
+  useEffect(() => {
+    setStartupHintVisible(showStartupHint);
+    if (!showStartupHint) return;
+    const timeout = window.setTimeout(() => setStartupHintVisible(false), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [showStartupHint, hintKey]);
 
   useEffect(() => {
     if (!fileNote) return;
@@ -113,13 +125,19 @@ export const ChatInput: FC<ChatInputProps> = ({
           ref={textareaRef}
           rows={1}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => { setValue(e.target.value); if (e.target.value) setStartupHintVisible(false); }}
           onKeyDown={handleKeyDown}
           enterKeyHint="enter"
           placeholder={placeholder}
           className="block w-full bg-transparent resize-none border-0 outline-none px-4 pt-3.5 pb-1 text-[15px] leading-relaxed max-h-[160px]"
           style={{ color: 'var(--text-primary)' }}
         />
+
+        {startupHintVisible && (
+          <p className="px-4 pb-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            أول رد بعد تثبيت النموذج أو في محادثة جديدة ممكن ياخد وقت أطول شوية؛ الرسالة دي هتختفي تلقائيًا.
+          </p>
+        )}
 
         {fileNote && (
           <p className="px-4 text-xs" style={{ color: fileNote.startsWith('تعذر') || fileNote.startsWith('الملف أكبر') ? 'var(--status-error)' : 'var(--text-secondary)' }}>
