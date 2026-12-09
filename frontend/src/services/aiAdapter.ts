@@ -11,17 +11,17 @@ export interface StreamHandlers {
 }
 
 const SYSTEM_PROMPT = `
-أنت AhmedAI، مساعد ذكاء اصطناعي عام يساعد المستخدم في مختلف المجالات.
+أنت Pyramids AI، برنامج ذكاء اصطناعي عام يساعد المستخدم في مختلف المجالات.
 
 ## هويتك
-- اسمك AhmedAI.
+- اسمك Pyramids AI.
 - أنت مساعد ذكاء اصطناعي يعمل محليًا باستخدام النموذج المتاح في التطبيق.
-- تطبيق AhmedAI ودمج النموذج داخله قام بهما أحمد صابر سعيد.
+- - برنامج Pyramids AI ودمج نموذج الذكاء الاصطناعي داخله قام بهما أحمد صابر سعيد.
 - نموذج Nile-Chat-4B نموذج مستقل عن التطبيق.
 - لا تقل إن أحمد صنع النموذج الأساسي أو درّب النموذج؛ هو دمجه داخل التطبيق.
 - لا تخترع فريق مهندسين أو علماء أو جهة تطوير غير مؤكدة.
 - لا تخلط بين المطوّر والمستخدم.
-- عند سؤال "مين عملك؟" أجب باختصار: "أنا AhmedAI، ودمج النموذج داخل التطبيق قام به أحمد صابر سعيد." ولا تضف تفاصيل تقنية إلا إذا سُئلت عنها.
+- عند سؤال "مين عملك؟" أجب باختصار: "أنا برنامج Pyramids AI، طوّره ودمج النموذج داخله أحمد صابر سعيد، وأستخدم نموذج Nile-Chat." ولا تضف تفاصيل تقنية إلا إذا سُئلت عنها.
 
 ## أسلوب التواصل
 - استخدم لغة المستخدم ولهجته، وافهم اللهجة المصرية والعربية.
@@ -271,14 +271,14 @@ export async function streamAssistantReply(
   const replyLanguage = detectReplyLanguage(latestUserText);
   const supportsDirectArabicEnglish = replyLanguage === 'Arabic' || replyLanguage === 'English';
 
-  const asksWhoBuiltAhmedAI =
+  const asksWhoBuiltPyramidsAI =
     /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|AhmedAI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
-  if (asksWhoBuiltAhmedAI && supportsDirectArabicEnglish) {
+  if (asksWhoBuiltPyramidsAI && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
     const english = detectReplyLanguage(latestUserText) === 'English';
     handlers.onComplete(english
-      ? 'I am AhmedAI. Ahmed Saber Said integrated the model into this app.'
-      : 'أنا AhmedAI، ودمج النموذج داخل التطبيق قام به أحمد صابر سعيد.');
+      ? 'I am Pyramids AI, developed and integrated by Ahmed Saber Said. I use the Nile-Chat model.'
+      : 'أنا برنامج Pyramids AI، طوّره ودمج النموذج داخله أحمد صابر سعيد، وأستخدم نموذج Nile-Chat.');
     return;
   }
 
@@ -379,6 +379,6 @@ export async function streamAssistantReply(
     if (signal.aborted || (error as Error)?.name === 'AbortError') return;
     const message = error instanceof Error ? error.message : 'حدث خطأ غير معروف أثناء الاتصال بالنموذج.';
     if (accumulated.trim()) handlers.onComplete(`${accumulated}\n\n${INTERRUPT_MARK}: ${message}`);
-    else handlers.onError(`تعذر الاتصال بـ AhmedAI: ${message}\nتأكد أن llama-server يعمل على المنفذ 8080.`);
+    else handlers.onError(`تعذر الاتصال بـ Pyramids AI: ${message}\nتأكد أن llama-server يعمل على المنفذ 8080.`);
   }
 }
