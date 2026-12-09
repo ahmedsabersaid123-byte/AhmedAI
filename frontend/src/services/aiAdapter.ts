@@ -101,7 +101,8 @@ function languageInstruction(text: string): string {
 function buildMessages(history: ChatMessage[], contextWindow: number = CONTEXT_WINDOW): ApiMessage[] {
   rememberFromHistory(history);
   const messages = cleanHistory(history);
-  const latestUserText = [...messages].reverse().find(m => m.role === 'user')?.content ?? '';\n  const system = `${SYSTEM_PROMPT.trim()}\\n${languageInstruction(latestUserText)}\\n${getMemoryContext(messages.length <= 1)}`.trim();
+  const latestUserText = [...messages].reverse().find(m => m.role === 'user')?.content ?? '';
+  const system = `${SYSTEM_PROMPT.trim()}\\n${languageInstruction(latestUserText)}\\n${getMemoryContext(messages.length <= 1)}`.trim();
   const budget = contextWindow - GENERATION.max_tokens - estimateTokens(system) - SAFETY_RESERVE;
   if (budget <= 0) throw new Error('لا توجد مساحة كافية لسياق المحادثة بعد حجز مساحة الرد.');
 
