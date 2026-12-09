@@ -268,7 +268,7 @@ export async function streamAssistantReply(
     /^(?:تعرف|فاكر)\s+(?:أنا\s+)?اسمي/u.test(latestUserText.trim());
 
   // أسئلة هوية التطبيق لها إجابة ثابتة حتى لا يخترع النموذج قصة عامة.
-  const asksWhoBuiltAhmedAI =
+  const replyLanguage = detectReplyLanguage(latestUserText);\n  const supportsDirectArabicEnglish = replyLanguage === 'Arabic' || replyLanguage === 'English';\n\n  const asksWhoBuiltAhmedAI =
     /مين\s+(?:اللي|الي)\s+(?:عملك|صنعك|طورك)|مين\s+(?:عمل|صنع|طور)\s+(?:التطبيق|AhmedAI)|(?:مين|من)\s+(?:المطور|المبرمج)\s+(?:بتاعك|بتاع التطبيق)?/iu.test(latestUserText);
   if (asksWhoBuiltAhmedAI && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
