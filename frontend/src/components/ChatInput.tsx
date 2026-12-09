@@ -27,12 +27,49 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelBusy, setModelBusy] = useState(false);
+  const [modelReady, setModelReady] = useState(!isNativeApp());
+  const modelLoadStartedRef = useRef(false);
   const [fileNote, setFileNote] = useState('');
   const [startupHintVisible, setStartupHintVisible] = useState(showStartupHint);
 
   const startupHintTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let active = true;
+    let timer: number | undefined;
+
+    const refreshModelStatus = async () => {
+      try {
+        const status = await AhmedLlama.getStatus();
+        if (!active) return;
+        setModelReady(status.loaded);
+        if (status.loaded) {
+          modelLoadStartedRef.current = false;
+          return;
+        }
+        if (status.modelInstalled && !status.busy && !modelBusy && !modelLoadStartedRef.current) {
+          modelLoadStartedRef.current = true;
+          try {
+            await AhmedLlama.loadModel({});
+          } catch {
+            modelLoadStartedRef.current = false;
+          }
+        }
+      } catch {
+        if (active) setModelReady(false);
+      }
+      if (active) timer = window.setTimeout(refreshModelStatus, 1200);
+    };
+
+    void refreshModelStatus();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [modelBusy]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -65,13 +102,38 @@ export const ChatInput: FC<ChatInputProps> = ({
     if (!isNativeApp() || modelBusy) return;
     setModelBusy(true);
     setModelMenuOpen(false);
-    setFileNote('اختار ملف النموذج بصيغة GGUF...');
     try {
+      const status = await AhmedLlama.getStatus();
+      if (status.loaded) {
+        setModelReady(true);
+        setFileNote('النموذج محمّل بالفعل وجاهز للاستخدام.');
+        return;
+      }
+      if (status.modelInstalled) {
+        setFileNote(status.busy ? 'النموذج قيد التحميل بالفعل...' : 'جاري تحميل النموذج الموجود...');
+        if (!status.busy) {
+          modelLoadStartedRef.current = true;
+          await AhmedLlama.loadModel({});
+          setModelReady(true);
+          setFileNote('النموذج جاهز للاستخدام.');
+        }
+        return;
+      }
+
+      setFileNote('اختار ملف النموذج بصيغة GGUF...');
       const picked = await AhmedLlama.pickModelFile();
+      const latestStatus = await AhmedLlama.getStatus();
+      if (latestStatus.modelInstalled || latestStatus.loaded) {
+        setModelReady(latestStatus.loaded);
+        setFileNote('النموذج موجود بالفعل؛ لم يتم استيراده مرة ثانية.');
+        return;
+      }
       const imported = await AhmedLlama.importModel({ uri: picked.uri });
       setFileNote(`تم استيراد ${imported.name}، جاري تحميله...`);
+      modelLoadStartedRef.current = true;
       await AhmedLlama.loadModel({});
-      setFileNote(`تم تحميل النموذج: ${imported.name}`);
+      setModelReady(true);
+      setFileNote('النموذج جاهز للاستخدام.');
       setStartupHintVisible(true);
       if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
       startupHintTimerRef.current = window.setTimeout(() => {
@@ -81,7 +143,11 @@ export const ChatInput: FC<ChatInputProps> = ({
     } catch (error) {
       const code = (error as { code?: string })?.code;
       if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
-      else setFileNote(`تعذر تغيير النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
+      else setFileNote(`تعذر تحميل النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
+      try {
+        const status = await AhmedLlama.getStatus();
+        setModelReady(status.loaded);
+      } catch { setModelReady(false); }
     } finally {
       setModelBusy(false);
     }
@@ -120,7 +186,7 @@ export const ChatInput: FC<ChatInputProps> = ({
     reader.readAsText(file);
   };
 
-  const canSend = value.trim().length > 0;
+  const canSend = value.trim().length > 0 && modelReady && !modelBusy;
   const circle = 'w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95';
 
   return (
@@ -149,7 +215,7 @@ export const ChatInput: FC<ChatInputProps> = ({
 
         {startupHintVisible && (
           <p className="px-4 pb-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            أول رد بعد تثبيت النموذج أو في محادثة جديدة ممكن ياخد وقت أطول شوية؛ الرسالة دي هتختفي تلقائيًا.
+            أول رد بعد تحميل النموذج أو بداية محادثة جديدة ممكن ياخد وقت أطول. وقد يبطؤ الرد لو الجهاز ضعيف أو سخن؛ سيب له مساحة يبرد.
           </p>
         )}
 
