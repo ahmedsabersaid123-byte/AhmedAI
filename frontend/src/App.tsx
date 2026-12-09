@@ -71,6 +71,7 @@ export function App() {
 
   const [thinkingId, setThinkingId] = useState<ThinkingEffectId>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.thinking) as ThinkingEffectId | null;
+    if (saved === 'cursor') return 'dots';
     return THINKING_EFFECTS.some((t) => t.id === saved) ? saved! : IDENTITY_SPEC.defaultThinking;
   });
 
