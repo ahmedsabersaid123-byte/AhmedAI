@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 interface StreamingTextProps {
@@ -6,174 +6,110 @@ interface StreamingTextProps {
   isStreaming?: boolean;
 }
 
-const CodeBlock: React.FC<{ language: string; code: string }> = ({ language, code }) => {
+type Block =
+  | { type: 'text'; text: string }
+  | { type: 'code'; lang: string; code: string };
+
+function parseBlocks(src: string): Block[] {
+  const blocks: Block[] = [];
+  const re = /```([^\n`]*)\n?([\s\S]*?)(```|$)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    if (m.index > last) blocks.push({ type: 'text', text: src.slice(last, m.index) });
+    blocks.push({ type: 'code', lang: m[1].trim(), code: m[2].replace(/\n$/, '') });
+    last = m.index + m[0].length;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  if (last < src.length) blocks.push({ type: 'text', text: src.slice(last) });
+  return blocks;
+}
+
+function renderInline(text: string): ReactNode[] {
+  const parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={i} className="inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+function renderText(text: string, keyPrefix: string): ReactNode[] {
+  return text
+    .split(/\n{2,}/)
+    .map((chunk) => chunk.replace(/^\n+|\n+$/g, ''))
+    .filter(Boolean)
+    .map((chunk, i) => {
+      const lines = chunk.split('\n');
+      const isUl = lines.every((l) => /^\s*[-*•]\s+/.test(l));
+      const isOl = lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
+      if (isUl || isOl) {
+        const Tag = isUl ? 'ul' : 'ol';
+        return (
+          <Tag key={`${keyPrefix}-${i}`} dir="auto">
+            {lines.map((l, j) => (
+              <li key={j}>{renderInline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ''))}</li>
+            ))}
+          </Tag>
+        );
+      }
+      return (
+        <p key={`${keyPrefix}-${i}`} dir="auto">
+          {renderInline(chunk)}
+        </p>
+      );
+    });
+}
+
+const CodeBlock: FC<{ lang: string; code: string }> = ({ lang, code }) => {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async () => {
+  const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Fallback ignored on restricted webviews
+      // clipboard may be blocked on some webviews
     }
   };
 
   return (
-    <div
-      className="my-3 rounded-xl overflow-hidden border"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
-      }}
-      dir="ltr"
-    >
-      <div
-        className="flex items-center justify-between px-3.5 py-2 text-xs border-b"
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          borderColor: 'var(--border-subtle)',
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <span className="font-mono uppercase tracking-wider text-[11px]">
-          {language || 'code'}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors hover:opacity-80"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+    <div className="code-block">
+      <div className="code-head">
+        <span className="code-lang">{lang || 'code'}</span>
+        <button type="button" className="code-copy" onClick={copy} aria-label="نسخ الكود">
+          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed">
-        <code style={{ color: 'var(--text-primary)' }}>{code}</code>
+      <pre className="code-pre">
+        <code>{code}</code>
       </pre>
     </div>
   );
 };
 
-export const StreamingText: React.FC<StreamingTextProps> = ({ content, isStreaming }) => {
-  const segments = content.split(/(```[\s\S]*?```)/g);
-
-  const renderInline = (text: string) => {
-    const parts = text.split(/(\*\*.*?\*\*|`[^`]+`)/g);
-    return parts.map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={i} className="font-bold" style={{ color: 'var(--text-primary)' }}>
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      if (part.startsWith('`') && part.endsWith('`')) {
-        return (
-          <code
-            key={i}
-            dir="ltr"
-            className="px-1.5 py-0.5 mx-0.5 rounded text-[0.88em] font-mono border"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            {part.slice(1, -1)}
-          </code>
-        );
-      }
-      return <React.Fragment key={i}>{part}</React.Fragment>;
-    });
-  };
-  const renderTextBlock = (block: string, blockIdx: number) => {
-    const lines = block.split('\n');
-    return (
-      <div key={blockIdx} className="space-y-2">
-        {lines.map((line, lineIdx) => {
-          const trimmed = line.trim();
-          if (!trimmed) return <div key={lineIdx} className="h-1" />;
-
-          if (trimmed.startsWith('### ')) {
-            return (
-              <h3
-                key={lineIdx}
-                className="text-base font-bold pt-2"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {renderInline(trimmed.slice(4))}
-              </h3>
-            );
-          }
-          if (trimmed.startsWith('## ')) {
-            return (
-              <h2
-                key={lineIdx}
-                className="text-lg font-extrabold pt-2"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {renderInline(trimmed.slice(3))}
-              </h2>
-            );
-          }
-          if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-            return (
-              <div key={lineIdx} className="flex items-start gap-2.5 ps-1">
-                <span
-                  className="mt-2 w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: 'var(--logo-secondary)' }}
-                />
-                <p className="leading-relaxed text-[15px]">{renderInline(trimmed.slice(2))}</p>
-              </div>
-            );
-          }
-          if (/^\d+\.\s/.test(trimmed)) {
-            const match = trimmed.match(/^(\d+\.)\s(.*)$/);
-            if (match) {
-              return (
-                <div key={lineIdx} className="flex items-start gap-2 ps-1">
-                  <span
-                    className="font-mono text-xs font-bold mt-1 shrink-0"
-                    style={{ color: 'var(--logo-secondary)' }}
-                  >
-                    {match[1]}
-                  </span>
-                  <p className="leading-relaxed text-[15px]">{renderInline(match[2])}</p>
-                </div>
-              );
-            }
-          }
-
-          const isLastActiveLine = isStreaming && lineIdx === lines.length - 1;
-          return (
-            <p
-              key={lineIdx}
-              className={`leading-relaxed text-[15px] ${
-                isLastActiveLine ? 'str-focus-sharpen' : ''
-              }`}
-            >
-              {renderInline(line)}
-            </p>
-          );
-        })}
-      </div>
-    );
-  };
-
+export const StreamingText: FC<StreamingTextProps> = ({ content, isStreaming }) => {
+  const blocks = parseBlocks(content);
   return (
-    <div style={{ color: 'var(--text-primary)' }} className="break-words">
-      {segments.map((segment, index) => {
-        if (segment.startsWith('```') && segment.endsWith('```')) {
-          const inner = segment.slice(3, -3);
-          const firstNewline = inner.indexOf('\n');
-          const lang = firstNewline !== -1 ? inner.slice(0, firstNewline).trim() : '';
-          const code = firstNewline !== -1 ? inner.slice(firstNewline + 1) : inner;
-          return <CodeBlock key={index} language={lang} code={code} />;
-        }
-        return renderTextBlock(segment, index);
-      })}
+    <div className="msg-body">
+      {blocks.map((b, i) =>
+        b.type === 'code' ? (
+          <CodeBlock key={i} lang={b.lang} code={b.code} />
+        ) : (
+          renderText(b.text, `t${i}`)
+        )
+      )}
+      {isStreaming && content && <span className="stream-caret" aria-hidden="true" />}
     </div>
   );
 };

@@ -1,5 +1,5 @@
-import type React from 'react';
-import { Check, X } from 'lucide-react';
+import type { FC } from 'react';
+import { X } from 'lucide-react';
 import { THEMES, THINKING_EFFECTS } from '../config/ahmedAiIdentity';
 import type { TextDirection, ThemeId, ThinkingEffectId } from '../types/ahmedai';
 import { ThinkingIndicator } from './ThinkingIndicator';
@@ -8,20 +8,16 @@ interface AppearanceModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedTheme: ThemeId;
-  onSelectTheme: (theme: ThemeId) => void;
+  onSelectTheme: (id: ThemeId) => void;
   selectedThinking: ThinkingEffectId;
-  onSelectThinking: (effect: ThinkingEffectId) => void;
+  onSelectThinking: (id: ThinkingEffectId) => void;
   direction: TextDirection;
   onToggleDirection: () => void;
 }
 
-const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="text-[11px] font-bold mb-2" style={{ color: 'var(--text-secondary)' }}>
-    {children}
-  </div>
-);
+const sectionTitle = 'text-[11px] font-semibold tracking-wider mb-2 px-1';
 
-export const AppearanceModal: React.FC<AppearanceModalProps> = ({
+export const AppearanceModal: FC<AppearanceModalProps> = ({
   isOpen,
   onClose,
   selectedTheme,
@@ -33,145 +29,100 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const dirBtn = (value: TextDirection, label: string) => {
-    const active = direction === value;
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          if (!active) onToggleDirection();
-        }}
-        className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-        style={{
-          backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-          color: active ? 'var(--accent-contrast)' : 'var(--text-secondary)',
-        }}
-      >
-        {label}
-      </button>
-    );
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+
       <div
-        className="w-full sm:max-w-md max-h-[52dvh] flex flex-col rounded-t-3xl border border-b-0"
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          borderColor: 'var(--border-strong)',
-          color: 'var(--text-primary)',
-          boxShadow: '0 -16px 48px -12px rgba(0,0,0,0.55)',
-        }}
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        className="relative w-full sm:max-w-md max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
       >
-        <div className="flex items-center justify-between px-4 pt-3 pb-2 shrink-0">
-          <h2 className="text-sm font-bold">المظهر</h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-bold">المظهر</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="p-1.5 rounded-full"
+            className="p-1.5 rounded-lg"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4">
-          <section>
-            <SectionTitle>الثيم</SectionTitle>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto -mx-4 px-4 pb-1">
-              {THEMES.map((theme) => {
-                const active = selectedTheme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => onSelectTheme(theme.id)}
-                    aria-pressed={active}
-                    className="relative w-[76px] shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors"
-                    style={{
-                      backgroundColor: theme.vars['--bg-primary'],
-                      borderColor: active ? theme.vars['--accent-primary'] : theme.vars['--border-strong'],
-                      boxShadow: active ? `0 0 0 1px ${theme.vars['--accent-primary']}` : 'none',
-                    }}
-                  >
-                    <span
-                      className="w-8 h-8 rounded-full border flex items-center justify-center"
-                      style={{
-                        backgroundColor: theme.vars['--bg-surface'],
-                        borderColor: theme.vars['--border-strong'],
-                      }}
-                    >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full"
-                        style={{ backgroundColor: theme.vars['--accent-primary'] }}
-                      />
-                    </span>
-                    <span
-                      className="text-[10px] leading-tight text-center line-clamp-2 min-h-[24px]"
-                      style={{ color: theme.vars['--text-primary'] }}
-                    >
-                      {theme.nameAr}
-                    </span>
-                    {active && (
-                      <Check
-                        className="absolute top-1 end-1 w-3 h-3"
-                        style={{ color: theme.vars['--accent-primary'] }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle>مؤشر التفكير</SectionTitle>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto -mx-4 px-4 pb-1">
-              {THINKING_EFFECTS.map((item) => {
-                const active = selectedThinking === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectThinking(item.id)}
-                    aria-pressed={active}
-                    className="relative w-[92px] shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors"
-                    style={{
-                      backgroundColor: 'var(--bg-primary)',
-                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    <span className="h-9 flex items-center justify-center">
-                      <ThinkingIndicator effect={item.id} compact />
-                    </span>
-                    <span className="text-[10px] leading-tight text-center line-clamp-2 min-h-[24px]">
-                      {item.nameAr}
-                    </span>
-                    {active && (
-                      <Check
-                        className="absolute top-1 end-1 w-3 h-3"
-                        style={{ color: 'var(--accent-primary)' }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle>الاتجاه</SectionTitle>
-            <div
-              className="flex gap-1 p-1 rounded-xl border"
-              style={{ backgroundColor: 'var(--bg-primary)', borderColor: 'var(--border-subtle)' }}
-            >
-              {dirBtn('rtl', 'العربية RTL')}
-              {dirBtn('ltr', 'English LTR')}
-            </div>
-          </section>
+        <div className={sectionTitle} style={{ color: 'var(--text-muted)' }}>
+          الثيم
         </div>
+        <div className="grid grid-cols-3 gap-2 mb-5">
+          {THEMES.map((t) => {
+            const active = t.id === selectedTheme;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onSelectTheme(t.id)}
+                className="rounded-xl border p-2.5 text-xs font-semibold min-w-0"
+                style={{
+                  backgroundColor: t.vars['--bg-primary'],
+                  borderColor: active ? t.vars['--accent-primary'] : t.vars['--border-strong'],
+                  color: t.vars['--text-primary'],
+                }}
+              >
+                <span
+                  className="block h-1.5 rounded-full mb-2"
+                  style={{ backgroundColor: t.vars['--accent-primary'] }}
+                />
+                <span className="block truncate">{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={sectionTitle} style={{ color: 'var(--text-muted)' }}>
+          مؤشر التفكير
+        </div>
+        <div className="space-y-2 mb-5">
+          {THINKING_EFFECTS.map((e) => {
+            const active = e.id === selectedThinking;
+            return (
+              <button
+                key={e.id}
+                type="button"
+                onClick={() => onSelectThinking(e.id)}
+                className="w-full flex items-center justify-between rounded-xl border px-3 py-2.5 text-start text-sm"
+                style={{
+                  backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
+                  borderColor: active ? 'var(--border-strong)' : 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span>{e.name}</span>
+                <ThinkingIndicator effect={e.id} />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={sectionTitle} style={{ color: 'var(--text-muted)' }}>
+          اتجاه الواجهة
+        </div>
+        <button
+          type="button"
+          onClick={onToggleDirection}
+          className="w-full flex items-center justify-between rounded-xl border px-3 py-2.5 text-sm"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <span>{direction === 'rtl' ? 'من اليمين لليسار (RTL)' : 'من اليسار لليمين (LTR)'}</span>
+          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {direction === 'rtl' ? 'LTR' : 'RTL'}
+          </span>
+        </button>
       </div>
     </div>
   );

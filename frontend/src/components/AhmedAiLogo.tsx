@@ -1,47 +1,41 @@
-import type React from 'react';
+import type { FC } from 'react';
 
 interface AhmedAiLogoProps {
   size?: number;
-  showWordmark?: boolean;
-  wordmarkSize?: 'sm' | 'md' | 'lg';
+  wordmarkSize?: 'sm' | 'md';
+  showCursor?: boolean;
 }
 
-export const AhmedAiLogo: React.FC<AhmedAiLogoProps> = ({
-  size = 28,
-  showWordmark = true,
+export const AhmedAiLogo: FC<AhmedAiLogoProps> = ({
+  size = 24,
   wordmarkSize = 'md',
+  showCursor = true,
 }) => {
-  const textSizeClass =
-    wordmarkSize === 'lg' ? 'text-2xl sm:text-3xl' : wordmarkSize === 'sm' ? 'text-base' : 'text-lg';
-
+  const fontSize = wordmarkSize === 'md' ? 18 : 16;
   return (
-    <div className="inline-flex items-center gap-2.5 select-none" dir="ltr">
+    <div className="flex items-center gap-3 select-none" dir="ltr">
       <svg
         width={size}
         height={size}
-        viewBox="0 0 48 48"
+        viewBox="0 0 24 24"
         fill="none"
+        stroke="var(--text-primary)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
-        className="shrink-0"
-        style={{ color: 'var(--logo-primary)' }}
       >
-        <path
-          d="M10 10h28v22H28l-6 7v-7H10z"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M24 16l5 5-5 5-5-5z" fill="var(--logo-secondary)" />
+        <path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-7.2L8 20.5v-4H5A1.5 1.5 0 0 1 3.5 15V5A1.5 1.5 0 0 1 5 3.5z" />
+        <path d="M12 7l1.6 2.4L12 11.8 10.4 9.4z" fill="var(--text-primary)" stroke="none" />
       </svg>
-
-      {showWordmark && (
-        <span className={`typ-tech ${textSizeClass} tracking-tight`}>
-          <span style={{ color: 'var(--text-primary)' }}>Ahmed</span>
-          <span style={{ color: 'var(--logo-secondary)' }}>AI</span>
-          <span className="typ-cursor" style={{ color: 'var(--logo-secondary)' }} aria-hidden="true">_</span>
-        </span>
-      )}
+      <span className="logo-word" style={{ fontSize, color: 'var(--text-primary)' }}>
+        Ahmed<span style={{ color: 'var(--logo-secondary)' }}>AI</span>
+        {showCursor && (
+          <span className="blink" style={{ color: 'var(--logo-secondary)' }}>
+            _
+          </span>
+        )}
+      </span>
     </div>
   );
 };

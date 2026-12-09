@@ -1,0 +1,65 @@
+name: Build Android APK (AhmedAI + llama.cpp)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check llama.cpp is in the repo
+        run: test -f llama.cpp/CMakeLists.txt || (echo "llama.cpp/ folder missing from the repository" && exit 1)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: sdkmanager "platforms;android-37" "ndk;29.0.13113456" "cmake;3.31.6"
+
+      - name: Web build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('frontend/android/**/*.gradle', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Build debug APK (arm64-v8a)
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug -PabiFilters=arm64-v8a -Dorg.gradle.jvmargs=-Xmx3g --stacktrace
+
+      - name: Verify native libraries are packaged
+        run: |
+          APK=frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/(libahmedai_llama|libllama|libggml|libc\+\+_shared)' | tee libs.txt
+          grep -q libahmedai_llama.so libs.txt
+          grep -q 'libggml-cpu-' libs.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AhmedAI-debug-apk
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk

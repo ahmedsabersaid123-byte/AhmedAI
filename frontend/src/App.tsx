@@ -87,6 +87,7 @@ export function App() {
   const [isThinking, setIsThinking] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const generationTargetRef = useRef<{ sessionId: string; messageId: string } | null>(null);
   const scrollRef = useRef<HTMLElement | null>(null);
   const stickRef = useRef(true);
   const [showJump, setShowJump] = useState(false);
@@ -149,22 +150,17 @@ export function App() {
   };
 
   const handleStopGeneration = () => {
+    const target = generationTargetRef.current;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
+    generationTargetRef.current = null;
     setIsThinking(false);
     setIsGenerating(false);
-
-    setSessions((prev) =>
-      prev.map((session) => {
-        if (session.id !== activeSession.id) return session;
-        return {
-          ...session,
-          messages: session.messages.map((m) =>
-            m.isStreaming ? { ...m, isStreaming: false } : m
-          ),
-        };
-      })
-    );
+    if (!target) return;
+    setSessions((prev) => prev.map((session) => session.id !== target.sessionId ? session : {
+      ...session,
+      messages: session.messages.map((m) => m.id === target.messageId ? { ...m, isStreaming: false } : m),
+    }));
   };
 
   const handleNewChat = () => {
@@ -223,29 +219,32 @@ export function App() {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    generationTargetRef.current = { sessionId, messageId: assistantMsgId };
+    const finishGeneration = () => {
+      if (generationTargetRef.current?.messageId !== assistantMsgId) return;
+      generationTargetRef.current = null;
+      abortControllerRef.current = null;
+      setIsThinking(false);
+      setIsGenerating(false);
+    };
     setIsGenerating(true);
     setIsThinking(true);
 
     try {
       await streamAssistantReply(history, prompt, controller.signal, {
-        onThinkingDone: () => setIsThinking(false),
+        onThinkingDone: () => { if (generationTargetRef.current?.messageId === assistantMsgId) setIsThinking(false); },
         onChunk: (partialText) => patch((m) => ({ ...m, content: partialText })),
         onComplete: (finalText) => {
-          setIsThinking(false);
-          setIsGenerating(false);
+          finishGeneration();
           patch((m) => ({ ...m, content: finalText, isStreaming: false }));
         },
         onError: (errMsg) => {
-          setIsThinking(false);
-          setIsGenerating(false);
+          finishGeneration();
           patch((m) => ({ ...m, content: errMsg, isStreaming: false, isError: true }));
         },
       });
     } catch (err: unknown) {
-      if ((err as { name?: string })?.name !== 'AbortError') {
-        setIsThinking(false);
-        setIsGenerating(false);
-      }
+      if ((err as { name?: string })?.name !== 'AbortError') finishGeneration();
     }
   };
 
