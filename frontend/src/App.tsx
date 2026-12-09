@@ -18,6 +18,7 @@ import { ChatInput } from './components/ChatInput';
 import { MessageActions } from './components/MessageActions';
 import { streamAssistantReply } from './services/aiAdapter';
 import { AhmedLlama, isNativeApp } from './services/nativeLlama';
+import { AhmedVoice } from './services/ahmedVoice';
 
 const STORAGE_KEYS = {
   theme: 'ahmedai_theme_id',
@@ -202,7 +203,7 @@ export function App() {
     });
   };
 
-  const startReply = async (sessionId: string, history: ChatMessage[], prompt: string) => {
+  const startReply = async (sessionId: string, history: ChatMessage[], prompt: string, speakResponse = false) => {
     const assistantMsgId = `msg_${Date.now()}_a`;
     const placeholder: ChatMessage = {
       id: assistantMsgId,
@@ -253,6 +254,11 @@ export function App() {
         onComplete: (finalText) => {
           finishGeneration();
           patch((m) => ({ ...m, content: finalText, isStreaming: false }));
+          if (speakResponse && isNativeApp()) {
+            void AhmedVoice.speak({ text: finalText }).catch((error) => {
+              console.warn('AhmedAI offline Arabic TTS unavailable:', error);
+            });
+          }
         },
         onError: (errMsg) => {
           finishGeneration();
@@ -264,7 +270,7 @@ export function App() {
     }
   };
 
-  const handleSendMessage = async (text: string) => {
+  const handleSendMessage = async (text: string, fromVoice = false) => {
     if (isGenerating) return;
 
     const userMsg: ChatMessage = {
@@ -286,7 +292,7 @@ export function App() {
       )
     );
 
-    await startReply(activeSession.id, history, text);
+    await startReply(activeSession.id, history, text, fromVoice);
   };
 
   const handleRegenerate = async () => {
