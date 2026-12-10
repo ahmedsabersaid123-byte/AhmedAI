@@ -174,3 +174,10 @@ export function getMemoryContext(includeRecentConversation = false): string {
 ${sections.join('\n\n')}
 `;
 }
+
+
+export function getRememberedFacts(): string[] {
+  return loadMemory().facts
+    .map((fact) => fact.replace(/^اهتمام أو تفضيل:\s*/u, '').trim())
+    .filter(Boolean);
+}
