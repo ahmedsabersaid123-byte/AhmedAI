@@ -40,6 +40,7 @@ export const ChatInput: FC<ChatInputProps> = ({
         const status = await AhmedLlama.getStatus();
         if (!active) return;
         setModelReady(status.loaded);
+        setModelLoading(!status.loaded && status.busy);
         if (status.loaded) {
           modelLoadStartedRef.current = false;
           setModelLoading(false);
@@ -54,6 +55,7 @@ export const ChatInput: FC<ChatInputProps> = ({
           setModelLoading(true);
           try {
             await AhmedLlama.loadModel({});
+            setModelReady(true);
           } catch {
             modelLoadStartedRef.current = false;
           } finally {
