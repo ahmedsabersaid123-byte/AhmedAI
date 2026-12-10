@@ -287,8 +287,8 @@ export async function streamAssistantReply(
   if (asksAboutIdentity && supportsDirectArabicEnglish) {
     const facts = getRememberedFacts();
     const details = facts.length ? (detectReplyLanguage(latestUserText) === 'English'
-      ? facts.map((fact) => `You said you like ${fact}.`).join(' ')
-      : facts.map((fact) => `وذكرت إنك بتحب ${fact}.`).join(' ')) : '';
+      ? `Previously saved details you mentioned: ${facts.join('; ')}.`
+      : `ومن المعلومات اللي ذكرتها قبل كده: ${facts.join('؛ ')}.`) : '';
     const identityReply = rememberedName
       ? (detectReplyLanguage(latestUserText) === 'English' ? `Your name is ${rememberedName}. ${details}`.trim() : `اسمك ${rememberedName}. ${details}`.trim())
       : (detectReplyLanguage(latestUserText) === 'English' ? 'I do not have your name saved yet.' : 'لسه ماعنديش اسمك محفوظ في الذاكرة.');
