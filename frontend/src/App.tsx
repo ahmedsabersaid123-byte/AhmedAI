@@ -364,8 +364,11 @@ export function App() {
                 <br />
                 <span style={{ color: 'var(--logo-secondary)' }}>ابنِ.</span>
               </h1>
-              <p className="text-sm max-w-md mb-6 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-sm max-w-md mb-2 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 مساعدك الذكي للتحليل والبرمجة وصياغة الأفكار بدقة وسرعة.
+              </p>
+              <p className="text-xs max-w-md mb-6 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                قد يستغرق تحميل النموذج أو أول رد بعض الوقت.
               </p>
               <div className="flex flex-wrap gap-2">
                 {STARTER_PROMPTS.map((prompt, idx) => (
