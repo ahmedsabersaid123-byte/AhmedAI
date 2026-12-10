@@ -457,8 +457,6 @@ export function App() {
           isGenerating={isGenerating}
           note={direction === 'rtl' ? 'قد يخطئ Pyramids AI. تحقّق من المعلومات المهمة.' : 'Pyramids AI can make mistakes. Verify important info.'}
           placeholder={direction === 'rtl' ? 'اكتب رسالتك إلى Pyramids AI...' : 'Message Pyramids AI...'}
-          showStartupHint={!hasMessages}
-          hintKey={activeSession.id}
         />
       </div>
 
