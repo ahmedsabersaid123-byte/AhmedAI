@@ -1,7 +1,7 @@
 import type { ChatMessage } from '../types/ahmedai';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { AhmedLlama, isNativeApp } from './nativeLlama';
-import { rememberFromHistory, getMemoryContext, getRememberedName, saveRecentConversation } from './ahmedAiMemory';
+import { rememberFromHistory, getMemoryContext, getRememberedName, getRememberedFacts, saveRecentConversation } from './ahmedAiMemory';
 
 export interface StreamHandlers {
   onThinkingDone: () => void;
@@ -43,7 +43,8 @@ const SYSTEM_PROMPT = `
 ## فهم المحادثة
 - اقرأ رسائل المحادثة المتاحة قبل الإجابة.
 - اربط السؤال الحالي بالرسائل السابقة.
--تذكر الرسائل السابقه والمحادثات السابقه عند الحاجه
+- استخدم فقط المعلومات الموجودة فعلًا في الذاكرة المحلية أو سجل المحادثة المتاح.
+- لا تستنتج هوايات أو مهارات أو خططًا لم يذكرها المستخدم صراحة.
 - افهم تعبيرات مثل: كمل، وضّح، دي، ده، النقطة الثانية.
 - لا تطلب معلومة موجودة بالفعل في السياق أو الذاكرة.
 - لا تدّعِ تذكر محادثات غير متاحة لك.
@@ -281,7 +282,20 @@ export async function streamAssistantReply(
     return;
   }
 
+  const asksAboutIdentity = /(?:اسمي.{0,18}هويتي|هويتي.{0,18}اسمي|قولي.{0,20}(?:اسمي|هويتي)|(?:ايه|إيه|ما).{0,12}(?:اسمي|هويتي)|what.{0,15}(?:my name|about me))/iu.test(latestUserText);
   const rememberedName = getRememberedName();
+  if (asksAboutIdentity && supportsDirectArabicEnglish) {
+    const facts = getRememberedFacts();
+    const details = facts.length ? (detectReplyLanguage(latestUserText) === 'English'
+      ? facts.map((fact) => `You said you like ${fact}.`).join(' ')
+      : facts.map((fact) => `وذكرت إنك بتحب ${fact}.`).join(' ')) : '';
+    const identityReply = rememberedName
+      ? (detectReplyLanguage(latestUserText) === 'English' ? `Your name is ${rememberedName}. ${details}`.trim() : `اسمك ${rememberedName}. ${details}`.trim())
+      : (detectReplyLanguage(latestUserText) === 'English' ? 'I do not have your name saved yet.' : 'لسه ماعنديش اسمك محفوظ في الذاكرة.');
+    handlers.onThinkingDone();
+    handlers.onComplete(identityReply);
+    return;
+  }
   if (asksForName && rememberedName && supportsDirectArabicEnglish) {
     handlers.onThinkingDone();
     handlers.onComplete(detectReplyLanguage(latestUserText) === 'English' ? `Your name is ${rememberedName}.` : `اسمك ${rememberedName}.`);
