@@ -8,8 +8,6 @@ interface ChatInputProps {
   isGenerating: boolean;
   placeholder?: string;
   note?: string;
-  showStartupHint?: boolean;
-  hintKey?: string;
 }
 
 const MAX_FILE_BYTES = 100 * 1024;
@@ -20,8 +18,6 @@ export const ChatInput: FC<ChatInputProps> = ({
   isGenerating,
   placeholder = 'اكتب رسالتك هنا...',
   note,
-  showStartupHint = false,
-  hintKey = '',
 }) => {
   const [value, setValue] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,9 +26,7 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [modelReady, setModelReady] = useState(!isNativeApp());
   const modelLoadStartedRef = useRef(false);
   const [fileNote, setFileNote] = useState('');
-  const [startupHintVisible, setStartupHintVisible] = useState(showStartupHint);
-
-  const startupHintTimerRef = useRef<number | null>(null);
+  const [modelLoading, setModelLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -48,15 +42,22 @@ export const ChatInput: FC<ChatInputProps> = ({
         setModelReady(status.loaded);
         if (status.loaded) {
           modelLoadStartedRef.current = false;
+          setModelLoading(false);
           return;
         }
-        if (!status.modelInstalled) return;
+        if (!status.modelInstalled) {
+          timer = window.setTimeout(refreshModelStatus, 1200);
+          return;
+        }
         if (!status.busy && !modelBusy && !modelLoadStartedRef.current) {
           modelLoadStartedRef.current = true;
+          setModelLoading(true);
           try {
             await AhmedLlama.loadModel({});
           } catch {
             modelLoadStartedRef.current = false;
+          } finally {
+            setModelLoading(false);
           }
         }
       } catch {
@@ -80,20 +81,6 @@ export const ChatInput: FC<ChatInputProps> = ({
   }, [value]);
 
   useEffect(() => {
-    if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
-    setStartupHintVisible(showStartupHint);
-    if (!showStartupHint) return;
-    startupHintTimerRef.current = window.setTimeout(() => {
-      setStartupHintVisible(false);
-      startupHintTimerRef.current = null;
-    }, 3000);
-    return () => {
-      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
-      startupHintTimerRef.current = null;
-    };
-  }, [showStartupHint, hintKey]);
-
-  useEffect(() => {
     if (!fileNote) return;
     const timeout = window.setTimeout(() => setFileNote(''), 4500);
     return () => window.clearTimeout(timeout);
@@ -114,7 +101,9 @@ export const ChatInput: FC<ChatInputProps> = ({
         setFileNote(status.busy ? 'النموذج قيد التحميل بالفعل...' : 'جاري تحميل النموذج الموجود...');
         if (!status.busy) {
           modelLoadStartedRef.current = true;
+          setModelLoading(true);
           await AhmedLlama.loadModel({});
+          setModelLoading(false);
           setModelReady(true);
           setFileNote('النموذج جاهز للاستخدام.');
         }
@@ -132,17 +121,14 @@ export const ChatInput: FC<ChatInputProps> = ({
       const imported = await AhmedLlama.importModel({ uri: picked.uri });
       setFileNote(`تم استيراد ${imported.name}، جاري تحميله...`);
       modelLoadStartedRef.current = true;
+      setModelLoading(true);
       await AhmedLlama.loadModel({});
+      setModelLoading(false);
       setModelReady(true);
       setFileNote('النموذج جاهز للاستخدام.');
-      setStartupHintVisible(true);
-      if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current);
-      startupHintTimerRef.current = window.setTimeout(() => {
-        setStartupHintVisible(false);
-        startupHintTimerRef.current = null;
-      }, 3000);
     } catch (error) {
       modelLoadStartedRef.current = false;
+      setModelLoading(false);
       const code = (error as { code?: string })?.code;
       if (code === 'CANCELLED') setFileNote('تم إلغاء اختيار النموذج.');
       else setFileNote(`تعذر تحميل النموذج: ${error instanceof Error ? error.message : 'خطأ غير معروف'}`);
@@ -207,19 +193,13 @@ export const ChatInput: FC<ChatInputProps> = ({
           ref={textareaRef}
           rows={1}
           value={value}
-          onChange={(e) => { setValue(e.target.value); if (e.target.value) { setStartupHintVisible(false); if (startupHintTimerRef.current !== null) window.clearTimeout(startupHintTimerRef.current); startupHintTimerRef.current = null; } }}
+          onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
           enterKeyHint="enter"
-          placeholder={placeholder}
+          placeholder={modelLoading && !modelReady ? 'جاري تحميل النموذج...' : placeholder}
           className="block w-full bg-transparent resize-none border-0 outline-none px-4 pt-3.5 pb-1 text-[15px] leading-relaxed max-h-[160px]"
           style={{ color: 'var(--text-primary)' }}
         />
-
-        {startupHintVisible && (
-          <p className="px-4 pb-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            أول رد بعد تحميل النموذج أو بداية محادثة جديدة ممكن ياخد وقت أطول. وقد يبطؤ الرد لو الجهاز ضعيف أو سخن؛ سيب له مساحة يبرد.
-          </p>
-        )}
 
         {fileNote && (
           <p className="px-4 text-xs" style={{ color: fileNote.startsWith('تعذر') || fileNote.startsWith('الملف أكبر') ? 'var(--status-error)' : 'var(--text-secondary)' }}>
